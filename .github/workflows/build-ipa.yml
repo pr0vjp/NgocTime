@@ -1,0 +1,89 @@
+name: Build NgocTime IPA
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    name: Build Unsigned NgocTime.ipa
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          XCODE_APP=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "Using Xcode: $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate --spec project.yml
+
+      - name: Build unsigned iOS app
+        run: |
+          xcodebuild \
+            -project NgocTime.xcodeproj \
+            -scheme NgocTime \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package NgocTime.ipa
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/NgocTime.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Build product not found at $APP_PATH"
+            exit 1
+          fi
+          rm -rf build/Payload build/NgocTime.ipa
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/NgocTime.app
+          rm -rf build/Payload/NgocTime.app/_CodeSignature
+          (cd build && zip -r -y NgocTime.ipa Payload)
+          ls -lh build/NgocTime.ipa
+          unzip -l build/NgocTime.ipa | head -n 30
+
+      - name: Upload NgocTime-IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NgocTime-IPA
+          path: build/NgocTime.ipa
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-${{ github.run_number }}
+          name: NgọcTime v1.0.0 (Build #${{ github.run_number }})
+          body: |
+            File `NgocTime.ipa` (unsigned ARM64 cho iOS 16.0+) sẵn sàng ký bằng chứng chỉ trên iPhone qua **ESign / GBox / Feather / KSign / Scarlet**.
+          files: build/NgocTime.ipa
+          draft: false
+          prerelease: false
