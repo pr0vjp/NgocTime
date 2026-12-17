@@ -58,12 +58,13 @@ struct PhotoImportView: View {
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 28)
 
+                        let accentHex = appState.config.accentHex
                         PhotosPicker(selection: $selectedItem, matching: .images) {
                             Label("Chọn ảnh từ Thư viện", systemImage: "photo.fill")
                                 .font(.subheadline.weight(.bold))
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 12)
-                                .background(Color(hex: appState.config.accentHex))
+                                .background(Color(hex: accentHex))
                                 .foregroundColor(.black)
                                 .clipShape(Capsule())
                         }

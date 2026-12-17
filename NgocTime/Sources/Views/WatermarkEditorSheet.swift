@@ -200,8 +200,9 @@ struct WatermarkEditorSheet: View {
                     }
 
                     HStack {
+                        let hasCustomLogo = appState.config.customLogoData != nil
                         PhotosPicker(selection: $selectedLogoItem, matching: .images) {
-                            Label(appState.config.customLogoData == nil ? "Chọn Logo tùy chỉnh" : "Đổi Logo tùy chỉnh", systemImage: "photo.circle")
+                            Label(hasCustomLogo ? "Đổi Logo tùy chỉnh" : "Chọn Logo tùy chỉnh", systemImage: "photo.circle")
                         }
                         Spacer()
                         if let logo = appState.customLogoImage {

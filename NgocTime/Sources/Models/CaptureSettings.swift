@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 enum CaptureMode: String, CaseIterable, Codable, Identifiable {
     case photo
