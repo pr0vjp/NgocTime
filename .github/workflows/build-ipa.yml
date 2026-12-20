@@ -12,16 +12,21 @@ permissions:
 
 jobs:
   build-ipa:
-    name: Build Unsigned NgocTime.ipa
+    name: Build Ad-Hoc Signed NgocTime.ipa
     runs-on: macos-15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select latest Xcode
+      - name: Select Xcode (prefer Xcode 16 for max ESign/Feather compatibility)
         run: |
-          XCODE_APP=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "Available Xcode installations:"
+          ls -d /Applications/Xcode*.app
+          XCODE_APP=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$XCODE_APP" ]; then
+            XCODE_APP=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          fi
           echo "Using Xcode: $XCODE_APP"
           sudo xcode-select -s "$XCODE_APP/Contents/Developer"
           xcodebuild -version
@@ -37,7 +42,7 @@ jobs:
         run: |
           xcodegen generate --spec project.yml
 
-      - name: Build unsigned iOS app
+      - name: Build iOS app (arm64)
         run: |
           xcodebuild \
             -project NgocTime.xcodeproj \
@@ -55,7 +60,7 @@ jobs:
             DEVELOPMENT_TEAM="" \
             build
 
-      - name: Package NgocTime.ipa
+      - name: Ad-hoc sign and package NgocTime.ipa
         run: |
           APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/NgocTime.app"
           if [ ! -d "$APP_PATH" ]; then
@@ -65,16 +70,43 @@ jobs:
           rm -rf build/Payload build/NgocTime.ipa
           mkdir -p build/Payload
           cp -R "$APP_PATH" build/Payload/NgocTime.app
-          rm -rf build/Payload/NgocTime.app/_CodeSignature
+          rm -f build/Payload/NgocTime.app/embedded.mobileprovision
+          xattr -cr build/Payload/NgocTime.app
+          chmod 755 build/Payload/NgocTime.app/NgocTime
+
+          # Ký ad-hoc chuẩn Apple để tạo LC_CODE_SIGNATURE (căn trang 16KB),
+          # giúp zsign trong ESign/GBox/Feather/KSign ghi đè chứng chỉ sạch trên iOS 18/26.
+          codesign --force --deep --sign - build/Payload/NgocTime.app
+          codesign --verify --deep --strict --verbose=2 build/Payload/NgocTime.app
+
           (cd build && zip -r -y NgocTime.ipa Payload)
           ls -lh build/NgocTime.ipa
-          unzip -l build/NgocTime.ipa | head -n 30
+          unzip -l build/NgocTime.ipa
+
           python3 - << 'PY'
-          import plistlib, zipfile
+          import plistlib, struct, zipfile
           with zipfile.ZipFile("build/NgocTime.ipa", "r") as zf:
               names = zf.namelist()
               assert "Payload/NgocTime.app/NgocTime" in names, "Missing binary"
-              assert not any("_CodeSignature" in n for n in names), "Unexpected _CodeSignature"
+              assert "Payload/NgocTime.app/_CodeSignature/CodeResources" in names, "Missing CodeResources"
+              assert not any("embedded.mobileprovision" in n for n in names), "Unexpected embedded.mobileprovision"
+
+              data = zf.read("Payload/NgocTime.app/NgocTime")
+              ncmds = struct.unpack("<I", data[16:20])[0]
+              off = 32
+              has_cs = False
+              sdk_str = "unknown"
+              for _ in range(ncmds):
+                  cmd, cmdsize = struct.unpack("<II", data[off:off+8])
+                  if cmd == 0x1d:
+                      has_cs = True
+                  elif cmd == 0x32:
+                      _, _, sdk, _ = struct.unpack("<IIII", data[off+8:off+24])
+                      sdk_str = f"{sdk>>16}.{(sdk>>8)&0xff}.{sdk&0xff}"
+                  off += cmdsize
+              print(f"Mach-O LC_CODE_SIGNATURE={has_cs}, SDK={sdk_str}")
+              assert has_cs, "Binary is missing LC_CODE_SIGNATURE!"
+
               pl = plistlib.loads(zf.read("Payload/NgocTime.app/Info.plist"))
           required = [
               "CFBundleDisplayName",
@@ -101,10 +133,10 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.1-${{ github.run_number }}
-          name: NgọcTime v1.0.1 (Build #${{ github.run_number }})
+          tag_name: v1.0.2-${{ github.run_number }}
+          name: NgọcTime v1.0.2 (Build #${{ github.run_number }})
           body: |
-            File `NgocTime.ipa` (unsigned ARM64 cho iOS 16.0+) sẵn sàng ký bằng chứng chỉ trên iPhone qua **ESign / GBox / Feather / KSign / Scarlet**.
+            File `NgocTime.ipa` (ARM64 cho iOS 16.0+, đã ký ad-hoc chuẩn `LC_CODE_SIGNATURE` và ưu tiên Xcode 16 / iOS 18 SDK) tối ưu ký bằng chứng chỉ trên iPhone qua **ESign / GBox / Feather / KSign / Scarlet**.
           files: build/NgocTime.ipa
           draft: false
           prerelease: false

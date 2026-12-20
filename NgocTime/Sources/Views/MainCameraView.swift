@@ -219,20 +219,22 @@ struct MainCameraView: View {
                 Color.black
 
                 ZStack {
-                    if cameraService.cameraPermissionDenied || cameraService.isSimulatorOrUnavailable {
-                        cameraFallbackPlaceholder
-                    } else {
-                        CameraPreviewView(
-                            session: cameraService.session,
-                            onTapFocus: { devicePoint, viewPoint in
-                                cameraService.focus(at: devicePoint)
-                                showFocusBox(at: viewPoint)
-                            },
-                            onPinchScale: { delta in
-                                let target = max(0.5, min(6.0, cameraService.zoomFactor * delta))
-                                cameraService.setDisplayZoom(target)
-                            }
-                        )
+                    if maxW > 10 && maxH > 10 {
+                        if cameraService.cameraPermissionDenied || cameraService.isSimulatorOrUnavailable {
+                            cameraFallbackPlaceholder
+                        } else {
+                            CameraPreviewView(
+                                session: cameraService.session,
+                                onTapFocus: { devicePoint, viewPoint in
+                                    cameraService.focus(at: devicePoint)
+                                    showFocusBox(at: viewPoint)
+                                },
+                                onPinchScale: { delta in
+                                    let target = max(0.5, min(6.0, cameraService.zoomFactor * delta))
+                                    cameraService.setDisplayZoom(target)
+                                }
+                            )
+                        }
                     }
 
                     if appState.captureSettings.showGrid {
@@ -251,13 +253,15 @@ struct MainCameraView: View {
                     }
 
                     // Watermark NgọcTime live
-                    let stampData = appState.makeCurrentStampData(locationManager: locationManager)
-                    WatermarkOverlayView(
-                        data: stampData,
-                        config: appState.config,
-                        containerWidth: fittedSize.width
-                    ) {
-                        showEditorSheet = true
+                    if maxW > 10 && maxH > 10 {
+                        let stampData = appState.makeCurrentStampData(locationManager: locationManager)
+                        WatermarkOverlayView(
+                            data: stampData,
+                            config: appState.config,
+                            containerWidth: fittedSize.width
+                        ) {
+                            showEditorSheet = true
+                        }
                     }
 
                     // Nháy màn hình khi chụp
