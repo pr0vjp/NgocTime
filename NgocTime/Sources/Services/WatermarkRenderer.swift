@@ -313,7 +313,8 @@ enum WatermarkRenderer {
                 drawRoundedImage(logo, in: CGRect(x: pad, y: (headerH - logoW) / 2, width: logoW, height: logoW), radius: 4 * s, cg: cg)
             }
             let titleX = pad + (logoW > 0 ? logoW + 6 * s : 0)
-            let titleRect = CGRect(x: titleX, y: (headerH - 15 * s) / 2, width: width - titleX - 80 * s, height: 16 * s)
+            let titleWidth = max(40, width - titleX - 80 * s)
+            let titleRect = CGRect(x: titleX, y: (headerH - 15 * s) / 2, width: titleWidth, height: 16 * s)
             drawPlainText(titleText, in: titleRect, font: headerFont, color: .black, maxLines: 1)
 
             let codeRect = CGRect(x: width - pad - 76 * s, y: (headerH - 14 * s) / 2, width: 76 * s, height: 15 * s)

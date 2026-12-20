@@ -69,6 +69,27 @@ jobs:
           (cd build && zip -r -y NgocTime.ipa Payload)
           ls -lh build/NgocTime.ipa
           unzip -l build/NgocTime.ipa | head -n 30
+          python3 - << 'PY'
+          import plistlib, zipfile
+          with zipfile.ZipFile("build/NgocTime.ipa", "r") as zf:
+              names = zf.namelist()
+              assert "Payload/NgocTime.app/NgocTime" in names, "Missing binary"
+              assert not any("_CodeSignature" in n for n in names), "Unexpected _CodeSignature"
+              pl = plistlib.loads(zf.read("Payload/NgocTime.app/Info.plist"))
+          required = [
+              "CFBundleDisplayName",
+              "NSCameraUsageDescription",
+              "NSMicrophoneUsageDescription",
+              "NSLocationWhenInUseUsageDescription",
+              "NSPhotoLibraryUsageDescription",
+              "NSPhotoLibraryAddUsageDescription",
+              "UILaunchScreen",
+          ]
+          for key in required:
+              assert key in pl and pl[key] is not None, f"Missing {key} in Info.plist"
+          assert pl["CFBundleDisplayName"] == "NgọcTime", f"Wrong display name: {pl.get('CFBundleDisplayName')}"
+          print("Verified Info.plist keys:", sorted(pl.keys()))
+          PY
 
       - name: Upload NgocTime-IPA Artifact
         uses: actions/upload-artifact@v4
@@ -80,8 +101,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-${{ github.run_number }}
-          name: NgọcTime v1.0.0 (Build #${{ github.run_number }})
+          tag_name: v1.0.1-${{ github.run_number }}
+          name: NgọcTime v1.0.1 (Build #${{ github.run_number }})
           body: |
             File `NgocTime.ipa` (unsigned ARM64 cho iOS 16.0+) sẵn sàng ký bằng chứng chỉ trên iPhone qua **ESign / GBox / Feather / KSign / Scarlet**.
           files: build/NgocTime.ipa

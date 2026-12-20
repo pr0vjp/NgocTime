@@ -139,9 +139,14 @@ final class CameraService: NSObject, ObservableObject {
             (AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) != nil)
         let defaultZoom: CGFloat = (device.deviceType == .builtInTripleCamera || device.deviceType == .builtInDualWideCamera) ? 2.0 : 1.0
         if device.deviceType == .builtInTripleCamera || device.deviceType == .builtInDualWideCamera {
-            try? device.lockForConfiguration()
-            device.videoZoomFactor = defaultZoom
-            device.unlockForConfiguration()
+            let clamped = max(device.minAvailableVideoZoomFactor, min(device.maxAvailableVideoZoomFactor, defaultZoom))
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                device.videoZoomFactor = clamped
+            } catch {
+                // Bỏ qua nếu thiết bị tạm bận
+            }
         }
 
         DispatchQueue.main.async {
@@ -185,8 +190,8 @@ final class CameraService: NSObject, ObservableObject {
             let targetHardware = max(device.minAvailableVideoZoomFactor, min(device.maxAvailableVideoZoomFactor, displayZoom * baseFactor))
             do {
                 try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
                 device.videoZoomFactor = targetHardware
-                device.unlockForConfiguration()
                 DispatchQueue.main.async {
                     self.zoomFactor = targetHardware / baseFactor
                 }
@@ -201,15 +206,19 @@ final class CameraService: NSObject, ObservableObject {
             guard let device = self?.currentDevice else { return }
             do {
                 try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
                 if device.isFocusPointOfInterestSupported {
                     device.focusPointOfInterest = devicePoint
-                    device.focusMode = .continuousAutoFocus
+                    if device.isFocusModeSupported(.continuousAutoFocus) {
+                        device.focusMode = .continuousAutoFocus
+                    }
                 }
                 if device.isExposurePointOfInterestSupported {
                     device.exposurePointOfInterest = devicePoint
-                    device.exposureMode = .continuousAutoExposure
+                    if device.isExposureModeSupported(.continuousAutoExposure) {
+                        device.exposureMode = .continuousAutoExposure
+                    }
                 }
-                device.unlockForConfiguration()
             } catch {
                 // Ignore
             }
@@ -274,9 +283,16 @@ final class CameraService: NSObject, ObservableObject {
             guard !self.movieOutput.isRecording else { return }
 
             if let device = self.currentDevice, device.hasTorch {
-                try? device.lockForConfiguration()
-                device.torchMode = (flash == .on) ? .on : .off
-                device.unlockForConfiguration()
+                let targetTorch: AVCaptureDevice.TorchMode = (flash == .on) ? .on : .off
+                if device.isTorchModeSupported(targetTorch) {
+                    do {
+                        try device.lockForConfiguration()
+                        defer { device.unlockForConfiguration() }
+                        device.torchMode = targetTorch
+                    } catch {
+                        // Bỏ qua nếu không bật được đèn
+                    }
+                }
             }
 
             if let connection = self.movieOutput.connection(with: .video),
@@ -307,10 +323,15 @@ final class CameraService: NSObject, ObservableObject {
     func stopRecording() {
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
-            if let device = self.currentDevice, device.hasTorch, device.torchMode != .off {
-                try? device.lockForConfiguration()
-                device.torchMode = .off
-                device.unlockForConfiguration()
+            if let device = self.currentDevice, device.hasTorch, device.torchMode != .off,
+               device.isTorchModeSupported(.off) {
+                do {
+                    try device.lockForConfiguration()
+                    defer { device.unlockForConfiguration() }
+                    device.torchMode = .off
+                } catch {
+                    // Ignore
+                }
             }
             if self.movieOutput.isRecording {
                 self.movieOutput.stopRecording()
