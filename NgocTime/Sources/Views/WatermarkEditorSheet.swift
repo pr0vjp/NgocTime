@@ -16,10 +16,13 @@ struct WatermarkEditorSheet: View {
     @State private var newPresetLabel: String = ""
     @State private var showSavePresetAlert = false
 
+    private let weatherPresets = ["Trời nắng", "Ít mây", "Nhiều mây", "Sương mù", "Mưa phùn", "Có mưa", "Mưa giông"]
+    private let shiftPresets = ["VÀO CA", "TAN CA", "TĂNG CA", "KIỂM TRA"]
+
     var body: some View {
         NavigationView {
             Form {
-                // 1. Thời gian (Thủ công hoặc Real-time)
+                // 1. Thời gian
                 Section {
                     Toggle("Chỉnh sửa Ngày & Giờ thủ công", isOn: $appState.config.useManualTime)
                         .tint(Color(hex: appState.config.accentHex))
@@ -176,8 +179,67 @@ struct WatermarkEditorSheet: View {
                     Text("Vị trí & Bản đồ")
                 }
 
-                // 3. Nội dung, Ghi chú & Logo
+                // 3. Thời tiết & La bàn (Mới v2.0)
                 Section {
+                    Toggle("Hiển thị Thời tiết", isOn: $appState.config.showWeather)
+                    if appState.config.showWeather {
+                        Toggle("Chỉnh sửa Thời tiết thủ công", isOn: $appState.config.useManualWeather)
+                        if appState.config.useManualWeather {
+                            Picker("Trạng thái", selection: $appState.config.manualWeatherCondition) {
+                                ForEach(weatherPresets, id: \.self) { cond in
+                                    Text("\(WeatherService.symbol(for: cond)) \(cond)").tag(cond)
+                                }
+                            }
+                            VStack(alignment: .leading) {
+                                Text("Nhiệt độ: \(Int(appState.config.manualTemperatureC.rounded()))°C")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                Slider(value: $appState.config.manualTemperatureC, in: 0...48, step: 1)
+                                    .tint(Color(hex: appState.config.accentHex))
+                            }
+                            Stepper("Độ ẩm: \(appState.config.manualHumidity)%", value: $appState.config.manualHumidity, in: 10...100, step: 5)
+                        } else if let w = appState.currentWeather {
+                            Text("Thời tiết GPS hiện tại: \(w.formattedSummary)")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+
+                    Toggle("Hiển thị La bàn", isOn: $appState.config.showCompass)
+                    if appState.config.showCompass {
+                        Toggle("Chỉnh hướng La bàn thủ công", isOn: $appState.config.useManualHeading)
+                        if appState.config.useManualHeading {
+                            VStack(alignment: .leading) {
+                                Text("Hướng: \(String(format: "%.0f° %@", appState.config.manualHeadingDegrees, StampData.cardinalLabel(for: appState.config.manualHeadingDegrees)))")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                Slider(value: $appState.config.manualHeadingDegrees, in: 0...359, step: 1)
+                                    .tint(Color(hex: appState.config.accentHex))
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Thời tiết & La bàn")
+                }
+
+                // 4. Thông tin, Ca làm, Tem kiểm định & Logo
+                Section {
+                    Picker("Nhãn ca chấm công", selection: $appState.config.attendanceShiftLabel) {
+                        ForEach(shiftPresets, id: \.self) { shift in
+                            Text(shift).tag(shift)
+                        }
+                    }
+
+                    Picker("Tem / Con dấu kiểm định", selection: $appState.config.sticker) {
+                        ForEach(StampSticker.allCases) { st in
+                            Text(st.displayName).tag(st)
+                        }
+                    }
+
+                    if appState.config.sticker == .custom {
+                        TextField("Nhập chữ trên tem...", text: $appState.config.customStickerText)
+                    }
+
                     Toggle("Hiển thị Tên dự án / Công trình", isOn: $appState.config.showProjectName)
                     if appState.config.showProjectName {
                         TextField("Ví dụ: Công trình A1 / Đơn giao hàng", text: $appState.config.projectName)
@@ -219,7 +281,7 @@ struct WatermarkEditorSheet: View {
                         }
                     }
                 } header: {
-                    Text("Thông tin & Logo")
+                    Text("Thông tin, Ca làm & Logo")
                 }
             }
             .navigationTitle("Chỉnh sửa dấu NgọcTime")

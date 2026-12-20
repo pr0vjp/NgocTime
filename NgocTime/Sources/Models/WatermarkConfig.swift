@@ -10,7 +10,7 @@ struct SavedLocationPreset: Codable, Identifiable, Equatable {
     var altitude: Double
 }
 
-/// Toàn bộ cấu hình đóng dấu NgọcTime được lưu bền vững.
+/// Toàn bộ cấu hình đóng dấu NgọcTime v2.0 (tương thích ngược với cấu hình v1.0.2).
 struct WatermarkConfig: Codable, Equatable {
     var template: WatermarkTemplate = .timemarkClassic
     var position: WatermarkPosition = .bottomLeft
@@ -27,6 +27,8 @@ struct WatermarkConfig: Codable, Equatable {
     var showAddress: Bool = true
     var showCoordinates: Bool = true
     var showAltitude: Bool = false
+    var showCompass: Bool = true
+    var showWeather: Bool = true
     var showMiniMap: Bool = true
     var mapHybridStyle: Bool = false
     var showProjectName: Bool = true
@@ -34,12 +36,15 @@ struct WatermarkConfig: Codable, Equatable {
     var showNote: Bool = true
     var showVerifiedBadge: Bool = true
 
-    // Nội dung chữ & logo tùy chỉnh
+    // Nội dung chữ, ca làm, tem & logo tùy chỉnh
     var projectName: String = ""
     var personName: String = ""
     var note: String = ""
     var customBadgeText: String = "NgọcTime • Đã xác thực"
     var customLogoData: Data? = nil
+    var sticker: StampSticker = .none
+    var customStickerText: String = "ĐÃ XÁC THỰC"
+    var attendanceShiftLabel: String = "VÀO CA"
 
     // Thời gian thủ công
     var useManualTime: Bool = false
@@ -69,6 +74,70 @@ struct WatermarkConfig: Codable, Equatable {
             altitude: 15.0
         )
     ]
+
+    // Thời tiết & La bàn thủ công
+    var useManualWeather: Bool = false
+    var manualWeatherCondition: String = "Trời nắng"
+    var manualTemperatureC: Double = 30.0
+    var manualHumidity: Int = 65
+    var useManualHeading: Bool = false
+    var manualHeadingDegrees: Double = 0.0
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        template = try c.decodeIfPresent(WatermarkTemplate.self, forKey: .template) ?? .timemarkClassic
+        position = try c.decodeIfPresent(WatermarkPosition.self, forKey: .position) ?? .bottomLeft
+        scale = try c.decodeIfPresent(Double.self, forKey: .scale) ?? 1.0
+        backgroundOpacity = try c.decodeIfPresent(Double.self, forKey: .backgroundOpacity) ?? 0.56
+        accentHex = try c.decodeIfPresent(String.self, forKey: .accentHex) ?? "#FFB800"
+
+        showTime = try c.decodeIfPresent(Bool.self, forKey: .showTime) ?? true
+        showSeconds = try c.decodeIfPresent(Bool.self, forKey: .showSeconds) ?? true
+        use24Hour = try c.decodeIfPresent(Bool.self, forKey: .use24Hour) ?? true
+        showDate = try c.decodeIfPresent(Bool.self, forKey: .showDate) ?? true
+        showWeekday = try c.decodeIfPresent(Bool.self, forKey: .showWeekday) ?? true
+        showAddress = try c.decodeIfPresent(Bool.self, forKey: .showAddress) ?? true
+        showCoordinates = try c.decodeIfPresent(Bool.self, forKey: .showCoordinates) ?? true
+        showAltitude = try c.decodeIfPresent(Bool.self, forKey: .showAltitude) ?? false
+        showCompass = try c.decodeIfPresent(Bool.self, forKey: .showCompass) ?? true
+        showWeather = try c.decodeIfPresent(Bool.self, forKey: .showWeather) ?? true
+        showMiniMap = try c.decodeIfPresent(Bool.self, forKey: .showMiniMap) ?? true
+        mapHybridStyle = try c.decodeIfPresent(Bool.self, forKey: .mapHybridStyle) ?? false
+        showProjectName = try c.decodeIfPresent(Bool.self, forKey: .showProjectName) ?? true
+        showPersonName = try c.decodeIfPresent(Bool.self, forKey: .showPersonName) ?? true
+        showNote = try c.decodeIfPresent(Bool.self, forKey: .showNote) ?? true
+        showVerifiedBadge = try c.decodeIfPresent(Bool.self, forKey: .showVerifiedBadge) ?? true
+
+        projectName = try c.decodeIfPresent(String.self, forKey: .projectName) ?? ""
+        personName = try c.decodeIfPresent(String.self, forKey: .personName) ?? ""
+        note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
+        customBadgeText = try c.decodeIfPresent(String.self, forKey: .customBadgeText) ?? "NgọcTime • Đã xác thực"
+        customLogoData = try c.decodeIfPresent(Data.self, forKey: .customLogoData)
+        sticker = try c.decodeIfPresent(StampSticker.self, forKey: .sticker) ?? .none
+        customStickerText = try c.decodeIfPresent(String.self, forKey: .customStickerText) ?? "ĐÃ XÁC THỰC"
+        attendanceShiftLabel = try c.decodeIfPresent(String.self, forKey: .attendanceShiftLabel) ?? "VÀO CA"
+
+        useManualTime = try c.decodeIfPresent(Bool.self, forKey: .useManualTime) ?? false
+        manualBaseDate = try c.decodeIfPresent(Date.self, forKey: .manualBaseDate) ?? Date()
+        manualAnchorRealDate = try c.decodeIfPresent(Date.self, forKey: .manualAnchorRealDate) ?? Date()
+        manualTimeTicksForward = try c.decodeIfPresent(Bool.self, forKey: .manualTimeTicksForward) ?? true
+
+        useManualLocation = try c.decodeIfPresent(Bool.self, forKey: .useManualLocation) ?? false
+        manualAddress = try c.decodeIfPresent(String.self, forKey: .manualAddress) ?? "Quận 1, TP. Hồ Chí Minh, Việt Nam"
+        manualLatitude = try c.decodeIfPresent(Double.self, forKey: .manualLatitude) ?? 10.776889
+        manualLongitude = try c.decodeIfPresent(Double.self, forKey: .manualLongitude) ?? 106.700806
+        manualAltitude = try c.decodeIfPresent(Double.self, forKey: .manualAltitude) ?? 12.0
+        savedLocations = try c.decodeIfPresent([SavedLocationPreset].self, forKey: .savedLocations) ?? []
+
+        useManualWeather = try c.decodeIfPresent(Bool.self, forKey: .useManualWeather) ?? false
+        manualWeatherCondition = try c.decodeIfPresent(String.self, forKey: .manualWeatherCondition) ?? "Trời nắng"
+        manualTemperatureC = try c.decodeIfPresent(Double.self, forKey: .manualTemperatureC) ?? 30.0
+        manualHumidity = try c.decodeIfPresent(Int.self, forKey: .manualHumidity) ?? 65
+        useManualHeading = try c.decodeIfPresent(Bool.self, forKey: .useManualHeading) ?? false
+        manualHeadingDegrees = try c.decodeIfPresent(Double.self, forKey: .manualHeadingDegrees) ?? 0.0
+    }
 
     /// Tính thời gian hiệu lực tại thời điểm `now`.
     func effectiveDate(now: Date = Date()) -> Date {

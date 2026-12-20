@@ -2,27 +2,32 @@ import Foundation
 import CoreLocation
 import Combine
 
-/// Quản lý GPS và chuyển đổi tọa độ sang địa chỉ tiếng Việt (reverse geocode) có chống spam API.
+/// Quản lý GPS, la bàn (heading) và chuyển đổi tọa độ sang địa chỉ tiếng Việt có chống spam API.
 final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var currentLocation: CLLocation?
     @Published var currentAddress: String = "Đang dò vị trí GPS..."
     @Published var authorizationStatus: CLAuthorizationStatus = .notDetermined
     @Published var isResolvingAddress: Bool = false
+    @Published var headingDegrees: Double?
 
     private let manager = CLLocationManager()
-    private let geocoder = CLGeocoder()
     private var lastGeocodedLocation: CLLocation?
     private var lastGeocodeDate: Date = .distantPast
+    private var lastHeadingUpdate: Date = .distantPast
 
     override init() {
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.distanceFilter = 5
+        manager.headingFilter = 3
         authorizationStatus = manager.authorizationStatus
     }
 
     func requestAndStart() {
+        if CLLocationManager.headingAvailable() {
+            manager.startUpdatingHeading()
+        }
         switch manager.authorizationStatus {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
@@ -41,9 +46,23 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
             if manager.authorizationStatus == .authorizedWhenInUse ||
                manager.authorizationStatus == .authorizedAlways {
                 manager.startUpdatingLocation()
+                if CLLocationManager.headingAvailable() {
+                    manager.startUpdatingHeading()
+                }
             } else if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted {
                 self.currentAddress = "Chưa cấp quyền vị trí (bật thủ công hoặc trong Cài đặt)"
             }
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        guard newHeading.headingAccuracy >= 0 else { return }
+        let now = Date()
+        if now.timeIntervalSince(lastHeadingUpdate) < 0.25 { return }
+        lastHeadingUpdate = now
+        let raw = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        DispatchQueue.main.async {
+            self.headingDegrees = raw
         }
     }
 

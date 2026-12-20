@@ -11,11 +11,20 @@ struct MainCameraView: View {
     @State private var showPhotoImport = false
     @State private var showMediaPreview = false
     @State private var showSettings = false
+    @State private var showFilterStrip = false
+    @State private var showQuickNoteAlert = false
+    @State private var quickNoteDraft = ""
 
     @State private var shutterFlashOpacity: Double = 0
     @State private var focusIndicatorPoint: CGPoint?
     @State private var focusIndicatorOpacity: Double = 0
     @State private var videoRecordStartStampDate: Date = Date()
+
+    // Hẹn giờ chụp ảnh
+    @State private var countdownRemaining: Int = 0
+    @State private var countdownTimer: Timer?
+
+    private let shiftOptions = ["VÀO CA", "TAN CA", "TĂNG CA", "KIỂM TRA"]
 
     var body: some View {
         ZStack {
@@ -24,6 +33,10 @@ struct MainCameraView: View {
             VStack(spacing: 0) {
                 topBar
                 viewfinderArea
+                if showFilterStrip && !cameraService.isRecording {
+                    filterAndExposureBar
+                }
+                quickChipsBar
                 bottomControlsArea
             }
 
@@ -65,25 +78,29 @@ struct MainCameraView: View {
         .onAppear {
             locationManager.requestAndStart()
             cameraService.checkPermissionsAndConfigure()
-            appState.refreshMiniMapIfNeeded(locationManager: locationManager)
+            appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)
         }
         .onDisappear {
+            cancelCountdown()
             cameraService.stopSession()
         }
         .onChange(of: locationManager.currentLocation) { _ in
-            appState.refreshMiniMapIfNeeded(locationManager: locationManager)
+            appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)
         }
         .onChange(of: appState.config.useManualLocation) { _ in
-            appState.refreshMiniMapIfNeeded(locationManager: locationManager)
+            appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)
         }
         .onChange(of: appState.config.manualLatitude) { _ in
-            appState.refreshMiniMapIfNeeded(locationManager: locationManager)
+            appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)
         }
         .onChange(of: appState.config.manualLongitude) { _ in
-            appState.refreshMiniMapIfNeeded(locationManager: locationManager)
+            appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)
         }
         .onChange(of: appState.config.mapHybridStyle) { _ in
-            appState.refreshMiniMapIfNeeded(locationManager: locationManager)
+            appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)
+        }
+        .onChange(of: appState.config.showWeather) { _ in
+            appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)
         }
         .sheet(isPresented: $showTemplatePicker) {
             TemplatePickerSheet()
@@ -100,20 +117,47 @@ struct MainCameraView: View {
         .sheet(isPresented: $showSettings) {
             SettingsSheet()
         }
+        .alert("Ghi chú nhanh trên ảnh", isPresented: $showQuickNoteAlert) {
+            TextField("Nhập nội dung ghi chú...", text: $quickNoteDraft)
+            Button("Lưu") {
+                appState.config.note = quickNoteDraft
+                appState.config.showNote = true
+            }
+            Button("Xóa ghi chú", role: .destructive) {
+                appState.config.note = ""
+            }
+            Button("Hủy", role: .cancel) {}
+        }
     }
 
-    // MARK: - Thanh trên
+    // MARK: - Thanh công cụ trên cùng
 
     private var topBar: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             // Đèn Flash
             Button {
                 appState.captureSettings.flash = appState.captureSettings.flash.next()
             } label: {
                 Image(systemName: appState.captureSettings.flash.iconName)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(appState.captureSettings.flash == .on ? Color(hex: appState.config.accentHex) : .white)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 34, height: 34)
+            }
+
+            // Hẹn giờ
+            Button {
+                appState.captureSettings.timer = appState.captureSettings.timer.next()
+            } label: {
+                HStack(spacing: 2) {
+                    Image(systemName: "timer")
+                        .font(.system(size: 15, weight: .semibold))
+                    if appState.captureSettings.timer != .off {
+                        Text(appState.captureSettings.timer.label)
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                }
+                .foregroundColor(appState.captureSettings.timer != .off ? Color(hex: appState.config.accentHex) : .white.opacity(0.85))
+                .frame(minWidth: 34, minHeight: 34)
             }
 
             // Tỷ lệ khung hình
@@ -124,12 +168,24 @@ struct MainCameraView: View {
                 }
             } label: {
                 Text(appState.captureSettings.aspectRatio.label)
-                    .font(.caption.weight(.bold))
+                    .font(.caption2.weight(.bold))
                     .foregroundColor(.white)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 9)
                     .padding(.vertical, 5)
                     .background(Color.white.opacity(0.16))
                     .clipShape(Capsule())
+            }
+
+            // Bộ lọc màu & EV
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showFilterStrip.toggle()
+                }
+            } label: {
+                Image(systemName: "camera.filters")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor((showFilterStrip || appState.captureSettings.filter != .original) ? Color(hex: appState.config.accentHex) : .white.opacity(0.85))
+                    .frame(width: 34, height: 34)
             }
 
             // Lưới 3x3
@@ -137,39 +193,21 @@ struct MainCameraView: View {
                 appState.captureSettings.showGrid.toggle()
             } label: {
                 Image(systemName: "grid")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(appState.captureSettings.showGrid ? Color(hex: appState.config.accentHex) : .white.opacity(0.65))
-                    .frame(width: 36, height: 36)
+                    .frame(width: 32, height: 32)
             }
 
             Spacer()
-
-            // Pill trạng thái GPS / Chỉnh tay
-            Button {
-                showEditorSheet = true
-            } label: {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(statusDotColor)
-                        .frame(width: 7, height: 7)
-                    Text(statusPillLabel)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundColor(.white)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Color.white.opacity(0.14))
-                .clipShape(Capsule())
-            }
 
             // Đảo camera
             Button {
                 cameraService.switchCamera()
             } label: {
                 Image(systemName: "arrow.triangle.2.circlepath.camera.fill")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(.white)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 34, height: 34)
             }
             .disabled(cameraService.isRecording)
 
@@ -178,32 +216,14 @@ struct MainCameraView: View {
                 showSettings = true
             } label: {
                 Image(systemName: "gearshape.fill")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(.white)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 34, height: 34)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
         .background(Color.black.opacity(0.92))
-    }
-
-    private var statusDotColor: Color {
-        if appState.config.useManualTime || appState.config.useManualLocation {
-            return Color(hex: appState.config.accentHex)
-        }
-        return locationManager.currentLocation != nil ? .green : .orange
-    }
-
-    private var statusPillLabel: String {
-        if appState.config.useManualTime && appState.config.useManualLocation {
-            return "Giờ & Vị trí tay"
-        } else if appState.config.useManualTime {
-            return "Giờ chỉnh tay"
-        } else if appState.config.useManualLocation {
-            return "Vị trí chỉnh tay"
-        }
-        return locationManager.currentLocation != nil ? "GPS trực tiếp" : "Đang dò GPS"
     }
 
     // MARK: - Khung ngắm trung tâm
@@ -234,6 +254,9 @@ struct MainCameraView: View {
                                     cameraService.setDisplayZoom(target)
                                 }
                             )
+                            .saturation(appState.captureSettings.filter.previewSaturation)
+                            .contrast(appState.captureSettings.filter.previewContrast)
+                            .brightness(appState.captureSettings.filter.previewBrightness)
                         }
                     }
 
@@ -252,7 +275,7 @@ struct MainCameraView: View {
                             .allowsHitTesting(false)
                     }
 
-                    // Watermark NgọcTime live
+                    // Watermark NgọcTime live (kèm tem kiểm định nếu bật)
                     if maxW > 10 && maxH > 10 {
                         let stampData = appState.makeCurrentStampData(locationManager: locationManager)
                         WatermarkOverlayView(
@@ -264,28 +287,53 @@ struct MainCameraView: View {
                         }
                     }
 
+                    // Số đếm ngược hẹn giờ chụp ảnh
+                    if countdownRemaining > 0 {
+                        VStack(spacing: 12) {
+                            Text("\(countdownRemaining)")
+                                .font(.system(size: 92, weight: .black, design: .rounded))
+                                .foregroundColor(Color(hex: appState.config.accentHex))
+                                .shadow(color: .black.opacity(0.65), radius: 10)
+                            Button("Hủy") {
+                                cancelCountdown()
+                            }
+                            .font(.caption.weight(.bold))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(Color.black.opacity(0.65))
+                            .foregroundColor(.white)
+                            .clipShape(Capsule())
+                        }
+                    }
+
                     // Nháy màn hình khi chụp
                     Color.white
                         .opacity(shutterFlashOpacity)
                         .allowsHitTesting(false)
 
-                    // Huy hiệu đếm giờ quay video + nút zoom
+                    // Huy hiệu trạng thái GPS / thời lượng quay / zoom
                     VStack {
-                        if cameraService.isRecording {
-                            HStack(spacing: 7) {
-                                Circle()
-                                    .fill(Color.red)
-                                    .frame(width: 9, height: 9)
-                                Text(DateFormatters.formattedDuration(cameraService.recordingDuration))
-                                    .font(.system(.subheadline, design: .monospaced).weight(.bold))
-                                    .foregroundColor(.white)
+                        HStack {
+                            if cameraService.isRecording {
+                                HStack(spacing: 7) {
+                                    Circle()
+                                        .fill(Color.red)
+                                        .frame(width: 9, height: 9)
+                                    Text(DateFormatters.formattedDuration(cameraService.recordingDuration))
+                                        .font(.system(.subheadline, design: .monospaced).weight(.bold))
+                                        .foregroundColor(.white)
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
+                                .background(Color.black.opacity(0.68))
+                                .clipShape(Capsule())
+                            } else {
+                                statusPill
                             }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Color.black.opacity(0.65))
-                            .clipShape(Capsule())
-                            .padding(.top, 10)
+                            Spacer()
                         }
+                        .padding(.horizontal, 12)
+                        .padding(.top, 10)
 
                         Spacer()
 
@@ -302,6 +350,162 @@ struct MainCameraView: View {
             }
             .frame(width: maxW, height: maxH)
         }
+    }
+
+    private var statusPill: some View {
+        Button {
+            showEditorSheet = true
+        } label: {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(statusDotColor)
+                    .frame(width: 7, height: 7)
+                Text(statusPillLabel)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(.white)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Color.black.opacity(0.55))
+            .clipShape(Capsule())
+        }
+    }
+
+    private var statusDotColor: Color {
+        if appState.config.useManualTime || appState.config.useManualLocation {
+            return Color(hex: appState.config.accentHex)
+        }
+        return locationManager.currentLocation != nil ? .green : .orange
+    }
+
+    private var statusPillLabel: String {
+        if appState.config.useManualTime && appState.config.useManualLocation {
+            return "Giờ & Vị trí tay"
+        } else if appState.config.useManualTime {
+            return "Giờ chỉnh tay"
+        } else if appState.config.useManualLocation {
+            return "Vị trí chỉnh tay"
+        }
+        return locationManager.currentLocation != nil ? "GPS trực tiếp" : "Đang dò GPS"
+    }
+
+    // MARK: - Thanh Bộ lọc màu & Bù sáng EV
+
+    private var filterAndExposureBar: some View {
+        VStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(CameraFilter.allCases) { f in
+                        let selected = appState.captureSettings.filter == f
+                        Button {
+                            appState.captureSettings.filter = f
+                        } label: {
+                            VStack(spacing: 4) {
+                                Circle()
+                                    .fill(Color(hex: f.previewHex))
+                                    .frame(width: 24, height: 24)
+                                    .overlay(
+                                        Circle()
+                                            .stroke(selected ? Color.white : Color.clear, lineWidth: 2)
+                                    )
+                                Text(f.displayName)
+                                    .font(.system(size: 10, weight: selected ? .bold : .medium))
+                                    .foregroundColor(selected ? Color(hex: appState.config.accentHex) : .white.opacity(0.75))
+                            }
+                            .frame(minWidth: 52)
+                        }
+                    }
+                }
+                .padding(.horizontal, 14)
+            }
+
+            HStack(spacing: 10) {
+                Image(systemName: "sun.max.fill")
+                    .font(.caption)
+                    .foregroundColor(Color(hex: appState.config.accentHex))
+                Slider(value: $appState.captureSettings.exposureBias, in: -2.0...2.0, step: 0.1)
+                    .tint(Color(hex: appState.config.accentHex))
+                    .onChange(of: appState.captureSettings.exposureBias) { val in
+                        cameraService.setExposureBias(val)
+                    }
+                Text(String(format: "%+.1f EV", appState.captureSettings.exposureBias))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundColor(.white.opacity(0.85))
+                    .frame(width: 48, alignment: .trailing)
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.vertical, 8)
+        .background(Color(white: 0.08))
+    }
+
+    // MARK: - Thanh nút tắt chỉnh nhanh (Ca làm, Ghi chú, Tem)
+
+    private var quickChipsBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button {
+                    quickNoteDraft = appState.config.note
+                    showQuickNoteAlert = true
+                } label: {
+                    Label(appState.config.note.isEmpty ? "Ghi chú" : appState.config.note, systemImage: "square.and.pencil")
+                        .font(.caption2.weight(.semibold))
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color.white.opacity(0.14))
+                        .foregroundColor(.white)
+                        .clipShape(Capsule())
+                }
+
+                Button {
+                    if let idx = shiftOptions.firstIndex(of: appState.config.attendanceShiftLabel) {
+                        appState.config.attendanceShiftLabel = shiftOptions[(idx + 1) % shiftOptions.count]
+                    } else {
+                        appState.config.attendanceShiftLabel = shiftOptions[0]
+                    }
+                    appState.showToast("Ca làm: \(appState.config.attendanceShiftLabel)")
+                } label: {
+                    Label(appState.config.attendanceShiftLabel, systemImage: "clock.badge.checkmark")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color(hex: appState.config.accentHex).opacity(0.22))
+                        .foregroundColor(Color(hex: appState.config.accentHex))
+                        .clipShape(Capsule())
+                }
+
+                Button {
+                    let all = StampSticker.allCases
+                    if let idx = all.firstIndex(of: appState.config.sticker) {
+                        appState.config.sticker = all[(idx + 1) % all.count]
+                    }
+                } label: {
+                    Label(appState.config.sticker == .none ? "Tem: Tắt" : appState.config.sticker.displayName, systemImage: "checkmark.seal.fill")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(appState.config.sticker == .none ? Color.white.opacity(0.14) : Color(hex: appState.config.sticker.colorHex).opacity(0.26))
+                        .foregroundColor(appState.config.sticker == .none ? .white : Color(hex: appState.config.sticker.colorHex))
+                        .clipShape(Capsule())
+                }
+
+                Button {
+                    showEditorSheet = true
+                } label: {
+                    Label("Sửa giờ / GPS", systemImage: "location.circle.fill")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color.white.opacity(0.14))
+                        .foregroundColor(.white)
+                        .clipShape(Capsule())
+                }
+            }
+            .padding(.horizontal, 14)
+        }
+        .padding(.vertical, 6)
+        .background(Color.black.opacity(0.95))
     }
 
     private var zoomButtonsRow: some View {
@@ -370,8 +574,7 @@ struct MainCameraView: View {
     // MARK: - Cụm điều khiển dưới
 
     private var bottomControlsArea: some View {
-        VStack(spacing: 14) {
-            // Chế độ: Ảnh | Video | Đóng dấu ảnh
+        VStack(spacing: 12) {
             HStack(spacing: 22) {
                 ForEach(CaptureMode.allCases) { mode in
                     Button {
@@ -399,47 +602,53 @@ struct MainCameraView: View {
                     .foregroundColor(.white.opacity(0.88))
                 }
             }
-            .padding(.top, 10)
+            .padding(.top, 6)
 
-            // Hàng nút chụp chính
             HStack(alignment: .center) {
-                // Thumbnail ảnh vừa chụp
+                // Nút mở Album NgọcTime (kèm badge số lượng ảnh/video đã lưu)
                 Button {
-                    if !appState.recentItems.isEmpty {
-                        showMediaPreview = true
-                    } else {
-                        showPhotoImport = true
-                    }
+                    showMediaPreview = true
                 } label: {
-                    Group {
-                        if let first = appState.recentItems.first {
-                            Image(uiImage: first.thumbnail)
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                        } else {
-                            ZStack {
-                                Color.white.opacity(0.12)
-                                Image(systemName: "photo.on.rectangle.angled")
-                                    .foregroundColor(.white.opacity(0.75))
+                    ZStack(alignment: .topTrailing) {
+                        Group {
+                            if let thumb = appState.latestThumbnail {
+                                Image(uiImage: thumb)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                            } else {
+                                ZStack {
+                                    Color.white.opacity(0.12)
+                                    Image(systemName: "photo.on.rectangle.angled")
+                                        .foregroundColor(.white.opacity(0.75))
+                                }
                             }
                         }
+                        .frame(width: 50, height: 50)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(Color.white.opacity(0.35), lineWidth: 1.2)
+                        )
+
+                        if !appState.albumRecords.isEmpty {
+                            Text("\(appState.albumRecords.count)")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(.black)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Color(hex: appState.config.accentHex))
+                                .clipShape(Capsule())
+                                .offset(x: 6, y: -6)
+                        }
                     }
-                    .frame(width: 50, height: 50)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(Color.white.opacity(0.35), lineWidth: 1.2)
-                    )
                 }
 
                 Spacer()
 
-                // Nút chụp / quay lớn
                 shutterButton
 
                 Spacer()
 
-                // Nút Mẫu dấu & Sửa dấu
                 HStack(spacing: 12) {
                     Button {
                         showTemplatePicker = true
@@ -447,11 +656,11 @@ struct MainCameraView: View {
                         VStack(spacing: 3) {
                             Image(systemName: "square.grid.2x2.fill")
                                 .font(.system(size: 19))
-                            Text("Mẫu")
+                            Text("Mẫu (10)")
                                 .font(.system(size: 10, weight: .semibold))
                         }
                         .foregroundColor(.white)
-                        .frame(width: 44, height: 48)
+                        .frame(minWidth: 48, minHeight: 48)
                     }
 
                     Button {
@@ -464,12 +673,12 @@ struct MainCameraView: View {
                                 .font(.system(size: 10, weight: .semibold))
                         }
                         .foregroundColor(Color(hex: appState.config.accentHex))
-                        .frame(width: 48, height: 48)
+                        .frame(minWidth: 48, minHeight: 48)
                     }
                 }
             }
             .padding(.horizontal, 22)
-            .padding(.bottom, 16)
+            .padding(.bottom, 14)
         }
         .background(Color.black.opacity(0.95))
     }
@@ -485,7 +694,7 @@ struct MainCameraView: View {
 
                 if appState.captureSettings.mode == .photo {
                     Circle()
-                        .fill(Color.white)
+                        .fill(countdownRemaining > 0 ? Color(hex: appState.config.accentHex) : Color.white)
                         .frame(width: 62, height: 62)
                 } else {
                     if cameraService.isRecording {
@@ -510,7 +719,16 @@ struct MainCameraView: View {
         generator.impactOccurred()
 
         if appState.captureSettings.mode == .photo {
-            captureStampedPhoto()
+            if countdownRemaining > 0 {
+                cancelCountdown()
+                return
+            }
+            let delay = appState.captureSettings.timer.rawValue
+            if delay > 0 {
+                startCountdown(seconds: delay)
+            } else {
+                captureStampedPhoto()
+            }
         } else {
             if cameraService.isRecording {
                 cameraService.stopRecording()
@@ -518,6 +736,27 @@ struct MainCameraView: View {
                 startStampedVideoRecording()
             }
         }
+    }
+
+    private func startCountdown(seconds: Int) {
+        countdownRemaining = seconds
+        countdownTimer?.invalidate()
+        countdownTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { timer in
+            Task { @MainActor in
+                countdownRemaining -= 1
+                if countdownRemaining <= 0 {
+                    timer.invalidate()
+                    countdownTimer = nil
+                    captureStampedPhoto()
+                }
+            }
+        }
+    }
+
+    private func cancelCountdown() {
+        countdownTimer?.invalidate()
+        countdownTimer = nil
+        countdownRemaining = 0
     }
 
     private func captureStampedPhoto() {
@@ -549,28 +788,29 @@ struct MainCameraView: View {
                     }
 
                     let shouldMirror = isFront && captureSettings.mirrorFrontCamera
-                    let cropped = await Task.detached(priority: .userInitiated) {
-                        WatermarkRenderer.normalizeAndCrop(
+                    let filteredAndCropped = await Task.detached(priority: .userInitiated) {
+                        let cropped = WatermarkRenderer.normalizeAndCrop(
                             rawImage,
                             aspectRatio: captureSettings.aspectRatio,
                             mirrorHorizontally: shouldMirror
                         )
+                        return ImageFilterService.apply(captureSettings.filter, to: cropped)
                     }.value
 
                     let stamped = await Task.detached(priority: .userInitiated) {
-                        WatermarkRenderer.stampPhoto(cropped, data: stampData, config: capturedConfig)
+                        WatermarkRenderer.stampPhoto(filteredAndCropped, data: stampData, config: capturedConfig)
                     }.value
+
+                    appState.savePhotoToAlbum(stamped, address: stampData.address)
 
                     do {
                         if captureSettings.saveOriginalCopy {
-                            try? await PhotoLibraryService.savePhoto(cropped)
+                            try? await PhotoLibraryService.savePhoto(filteredAndCropped)
                         }
                         try await PhotoLibraryService.savePhoto(stamped)
-                        appState.addRecentPhoto(stamped)
-                        appState.showToast("Đã lưu ảnh NgọcTime vào Thư viện")
+                        appState.showToast("Đã lưu vào Thư viện & Album NgọcTime")
                     } catch {
-                        appState.addRecentPhoto(stamped)
-                        appState.showToast(error.localizedDescription)
+                        appState.showToast("Đã lưu vào Album NgọcTime")
                     }
                     appState.isProcessingMedia = false
                 }
@@ -608,10 +848,16 @@ struct MainCameraView: View {
                         )
                         try? FileManager.default.removeItem(at: rawVideoURL)
 
+                        let durationSec = await loadVideoDuration(url: stampedURL)
                         let thumb = generateVideoThumbnail(url: stampedURL) ?? UIImage()
+                        appState.saveVideoToAlbum(
+                            tempURL: stampedURL,
+                            thumbnail: thumb,
+                            durationSeconds: durationSec,
+                            address: initialStampData.address
+                        )
                         try await PhotoLibraryService.saveVideo(at: stampedURL)
-                        appState.addRecentVideo(stampedURL, thumbnail: thumb)
-                        appState.showToast("Đã lưu video NgọcTime vào Thư viện")
+                        appState.showToast("Đã lưu video vào Thư viện & Album NgọcTime")
                     } catch {
                         appState.showToast("Lỗi đóng dấu video: \(error.localizedDescription)")
                     }
@@ -619,6 +865,14 @@ struct MainCameraView: View {
                 }
             }
         }
+    }
+
+    private func loadVideoDuration(url: URL) async -> Double {
+        let asset = AVURLAsset(url: url)
+        if let duration = try? await asset.load(.duration) {
+            return max(0, CMTimeGetSeconds(duration))
+        }
+        return 0
     }
 
     private func generateVideoThumbnail(url: URL) -> UIImage? {

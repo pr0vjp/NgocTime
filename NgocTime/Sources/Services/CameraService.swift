@@ -225,6 +225,20 @@ final class CameraService: NSObject, ObservableObject {
         }
     }
 
+    func setExposureBias(_ bias: Float) {
+        sessionQueue.async { [weak self] in
+            guard let device = self?.currentDevice else { return }
+            let clamped = max(device.minExposureTargetBias, min(device.maxExposureTargetBias, bias))
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                device.setExposureTargetBias(clamped, completionHandler: nil)
+            } catch {
+                // Ignore
+            }
+        }
+    }
+
     func capturePhoto(flash: FlashOption, completion: @escaping (Result<UIImage, Error>) -> Void) {
         sessionQueue.async { [weak self] in
             guard let self = self else { return }

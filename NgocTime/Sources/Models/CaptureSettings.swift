@@ -80,6 +80,38 @@ struct CaptureSettings: Codable, Equatable {
     var mirrorFrontCamera: Bool = true
     var saveOriginalCopy: Bool = false
     var videoQualityHigh: Bool = true
+    var filter: CameraFilter = .original
+    var timer: TimerOption = .off
+    var exposureBias: Float = 0.0
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try c.decodeIfPresent(CaptureMode.self, forKey: .mode) ?? .photo
+        aspectRatio = try c.decodeIfPresent(AspectRatioOption.self, forKey: .aspectRatio) ?? .ratio4x3
+        flash = try c.decodeIfPresent(FlashOption.self, forKey: .flash) ?? .auto
+        showGrid = try c.decodeIfPresent(Bool.self, forKey: .showGrid) ?? true
+        mirrorFrontCamera = try c.decodeIfPresent(Bool.self, forKey: .mirrorFrontCamera) ?? true
+        saveOriginalCopy = try c.decodeIfPresent(Bool.self, forKey: .saveOriginalCopy) ?? false
+        videoQualityHigh = try c.decodeIfPresent(Bool.self, forKey: .videoQualityHigh) ?? true
+        filter = try c.decodeIfPresent(CameraFilter.self, forKey: .filter) ?? .original
+        timer = try c.decodeIfPresent(TimerOption.self, forKey: .timer) ?? .off
+        exposureBias = try c.decodeIfPresent(Float.self, forKey: .exposureBias) ?? 0.0
+    }
+}
+
+/// Bản ghi bền vững của ảnh/video trong Album NgọcTime.
+struct AlbumMediaRecord: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var filename: String
+    var thumbnailFilename: String
+    var isVideo: Bool
+    var createdAt: Date
+    var address: String
+    var templateName: String
+    var note: String
+    var durationSeconds: Double?
 }
 
 enum CapturedMediaKind {

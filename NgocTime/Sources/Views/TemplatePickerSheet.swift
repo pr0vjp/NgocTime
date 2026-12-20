@@ -5,11 +5,20 @@ struct TemplatePickerSheet: View {
     @EnvironmentObject private var locationManager: LocationManager
     @Environment(\.dismiss) private var dismiss
 
+    @State private var selectedCategory: WatermarkCategory = .all
+
+    private var filteredTemplates: [WatermarkTemplate] {
+        if selectedCategory == .all {
+            return WatermarkTemplate.allCases
+        }
+        return WatermarkTemplate.allCases.filter { $0.category == selectedCategory }
+    }
+
     var body: some View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // Xem trước trực tiếp thẻ dấu
+                    // Xem trước trực tiếp thẻ dấu + tem kiểm định
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Xem trước mẫu dấu")
                             .font(.caption.weight(.semibold))
@@ -21,7 +30,14 @@ struct TemplatePickerSheet: View {
                             config: appState.config,
                             targetCardWidth: 320
                         )
-                        ZStack {
+                        let previewSticker = WatermarkRenderer.renderStickerStamp(
+                            sticker: appState.config.sticker,
+                            customText: appState.config.customStickerText,
+                            date: sample.date,
+                            targetSize: 78
+                        )
+
+                        ZStack(alignment: .topTrailing) {
                             LinearGradient(
                                 colors: [Color(red: 0.14, green: 0.19, blue: 0.28), Color(red: 0.08, green: 0.10, blue: 0.15)],
                                 startPoint: .topLeading,
@@ -31,17 +47,45 @@ struct TemplatePickerSheet: View {
                                 .resizable()
                                 .aspectRatio(contentMode: .fit)
                                 .padding(14)
+
+                            if let sImg = previewSticker {
+                                Image(uiImage: sImg)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fit)
+                                    .frame(width: 96)
+                                    .padding(8)
+                            }
                         }
                         .frame(maxWidth: .infinity)
                         .cornerRadius(14)
                     }
 
-                    // Danh sách 5 mẫu Timemark
+                    // Lọc theo 6 danh mục
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(WatermarkCategory.allCases) { cat in
+                                let active = selectedCategory == cat
+                                Button {
+                                    selectedCategory = cat
+                                } label: {
+                                    Text(cat.displayName)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 7)
+                                        .background(active ? Color(hex: appState.config.accentHex) : Color(UIColor.secondarySystemGroupedBackground))
+                                        .foregroundColor(active ? .black : .primary)
+                                        .clipShape(Capsule())
+                                }
+                            }
+                        }
+                    }
+
+                    // Danh sách 10 mẫu dấu
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Chọn mẫu giao diện")
+                        Text("Mẫu giao diện (\(filteredTemplates.count))")
                             .font(.headline)
 
-                        ForEach(WatermarkTemplate.allCases) { tpl in
+                        ForEach(filteredTemplates) { tpl in
                             let selected = appState.config.template == tpl
                             Button {
                                 appState.config.template = tpl
@@ -78,27 +122,68 @@ struct TemplatePickerSheet: View {
                         }
                     }
 
-                    // Bảng màu nhấn
+                    // Tem / Con dấu kiểm định
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Tem / Con dấu kiểm định")
+                            .font(.headline)
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 10) {
+                                ForEach(StampSticker.allCases) { st in
+                                    let active = appState.config.sticker == st
+                                    Button {
+                                        appState.config.sticker = st
+                                    } label: {
+                                        VStack(spacing: 5) {
+                                            Image(systemName: st.iconName)
+                                                .font(.title3)
+                                                .foregroundColor(active ? Color(hex: st.colorHex) : .secondary)
+                                            Text(st.displayName)
+                                                .font(.system(size: 10, weight: .semibold))
+                                                .foregroundColor(.primary)
+                                        }
+                                        .frame(minWidth: 74, minHeight: 54)
+                                        .padding(.horizontal, 6)
+                                        .background(Color(UIColor.secondarySystemGroupedBackground))
+                                        .cornerRadius(10)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .stroke(active ? Color(hex: st.colorHex) : Color.clear, lineWidth: 1.8)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if appState.config.sticker == .custom {
+                            TextField("Nhập chữ trên con dấu...", text: $appState.config.customStickerText)
+                                .textFieldStyle(.roundedBorder)
+                        }
+                    }
+
+                    // Bảng màu nhấn (7 màu)
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Màu nhấn")
                             .font(.headline)
-                        HStack(spacing: 14) {
-                            ForEach(AccentColorPreset.presets) { preset in
-                                let isChosen = appState.config.accentHex.uppercased() == preset.hex.uppercased()
-                                Button {
-                                    appState.config.accentHex = preset.hex
-                                } label: {
-                                    VStack(spacing: 5) {
-                                        Circle()
-                                            .fill(Color(hex: preset.hex))
-                                            .frame(width: 34, height: 34)
-                                            .overlay(
-                                                Circle()
-                                                    .stroke(isChosen ? Color.white : Color.clear, lineWidth: 2.5)
-                                            )
-                                        Text(preset.name.components(separatedBy: " ").first ?? "")
-                                            .font(.caption2)
-                                            .foregroundColor(.secondary)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 14) {
+                                ForEach(AccentColorPreset.presets) { preset in
+                                    let isChosen = appState.config.accentHex.uppercased() == preset.hex.uppercased()
+                                    Button {
+                                        appState.config.accentHex = preset.hex
+                                    } label: {
+                                        VStack(spacing: 5) {
+                                            Circle()
+                                                .fill(Color(hex: preset.hex))
+                                                .frame(width: 34, height: 34)
+                                                .overlay(
+                                                    Circle()
+                                                        .stroke(isChosen ? Color.white : Color.clear, lineWidth: 2.5)
+                                                )
+                                            Text(preset.name)
+                                                .font(.caption2)
+                                                .foregroundColor(.secondary)
+                                        }
                                     }
                                 }
                             }
@@ -166,7 +251,7 @@ struct TemplatePickerSheet: View {
                 .padding()
             }
             .background(Color(UIColor.systemGroupedBackground))
-            .navigationTitle("Mẫu dấu NgọcTime")
+            .navigationTitle("Bộ mẫu NgọcTime (10)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

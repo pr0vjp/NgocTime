@@ -9,6 +9,7 @@ struct PhotoImportView: View {
     @State private var selectedItem: PhotosPickerItem?
     @State private var importedImage: UIImage?
     @State private var exifMetadata: ExtractedExifMetadata?
+    @State private var selectedFilter: CameraFilter = .original
     @State private var showTemplatePicker = false
     @State private var showEditor = false
     @State private var isSaving = false
@@ -17,7 +18,7 @@ struct PhotoImportView: View {
 
     var body: some View {
         NavigationView {
-            VStack(spacing: 14) {
+            VStack(spacing: 12) {
                 if let image = importedImage {
                     GeometryReader { geo in
                         let stampData = appState.makeCurrentStampData(locationManager: locationManager)
@@ -30,6 +31,9 @@ struct PhotoImportView: View {
                             Image(uiImage: image)
                                 .resizable()
                                 .aspectRatio(contentMode: .fit)
+                                .saturation(selectedFilter.previewSaturation)
+                                .contrast(selectedFilter.previewContrast)
+                                .brightness(selectedFilter.previewBrightness)
                                 .frame(width: fitted.width, height: fitted.height)
 
                             WatermarkOverlayView(
@@ -52,7 +56,7 @@ struct PhotoImportView: View {
                         Text("Chọn ảnh từ Thư viện để đóng dấu NgọcTime")
                             .font(.headline)
                             .multilineTextAlignment(.center)
-                        Text("Hỗ trợ đọc ngày giờ và tọa độ GPS gốc (EXIF) từ ảnh có sẵn.")
+                        Text("Hỗ trợ đọc ngày giờ và tọa độ GPS gốc (EXIF) từ ảnh có sẵn, kèm 8 bộ lọc màu.")
                             .font(.caption)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
@@ -72,7 +76,29 @@ struct PhotoImportView: View {
                     Spacer()
                 }
 
-                // Thanh gợi ý áp dụng EXIF gốc nếu ảnh có
+                // Thanh bộ lọc màu cho ảnh Import
+                if importedImage != nil {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(CameraFilter.allCases) { f in
+                                let active = selectedFilter == f
+                                Button {
+                                    selectedFilter = f
+                                } label: {
+                                    Text(f.displayName)
+                                        .font(.caption2.weight(active ? .bold : .medium))
+                                        .padding(.horizontal, 11)
+                                        .padding(.vertical, 6)
+                                        .background(active ? Color(hex: appState.config.accentHex) : Color(UIColor.secondarySystemGroupedBackground))
+                                        .foregroundColor(active ? .black : .primary)
+                                        .clipShape(Capsule())
+                                }
+                            }
+                        }
+                        .padding(.horizontal)
+                    }
+                }
+
                 if let exif = exifMetadata, (exif.date != nil || exif.coordinate != nil) {
                     Button {
                         applyExif(exif)
@@ -111,7 +137,7 @@ struct PhotoImportView: View {
                         Button {
                             showTemplatePicker = true
                         } label: {
-                            Label("Mẫu", systemImage: "square.grid.2x2")
+                            Label("Mẫu (10)", systemImage: "square.grid.2x2")
                                 .font(.caption.weight(.semibold))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
@@ -138,7 +164,7 @@ struct PhotoImportView: View {
                         } label: {
                             HStack {
                                 if isSaving { ProgressView().tint(.black) }
-                                Text("Lưu vào Thư viện")
+                                Text("Lưu vào Thư viện & Album")
                                     .fontWeight(.bold)
                             }
                             .frame(maxWidth: .infinity)
@@ -217,7 +243,7 @@ struct PhotoImportView: View {
             }
             locationManager.reverseGeocode(coordinate: coord) { addr in
                 appState.config.manualAddress = addr
-                appState.refreshMiniMapIfNeeded(locationManager: locationManager)
+                appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)
             }
         }
         statusMessage = "Đã áp dụng thông tin EXIF gốc của ảnh"
@@ -228,6 +254,7 @@ struct PhotoImportView: View {
         isSaving = true
         statusMessage = nil
         let cfg = appState.config
+        let filterChoice = selectedFilter
         var data = appState.makeCurrentStampData(locationManager: locationManager)
 
         Task {
@@ -239,19 +266,20 @@ struct PhotoImportView: View {
                 )
             }
             let result = await Task.detached(priority: .userInitiated) {
-                WatermarkRenderer.stampPhoto(source, data: data, config: cfg)
+                let filtered = ImageFilterService.apply(filterChoice, to: source)
+                return WatermarkRenderer.stampPhoto(filtered, data: data, config: cfg)
             }.value
 
             if shareAfter {
                 isSaving = false
                 shareImage = result
             } else {
+                appState.savePhotoToAlbum(result, address: data.address)
                 do {
                     try await PhotoLibraryService.savePhoto(result)
-                    appState.addRecentPhoto(result)
-                    statusMessage = "Đã lưu ảnh NgọcTime vào Thư viện!"
+                    statusMessage = "Đã lưu vào Thư viện & Album NgọcTime!"
                 } catch {
-                    statusMessage = error.localizedDescription
+                    statusMessage = "Đã lưu vào Album NgọcTime!"
                 }
                 isSaving = false
             }

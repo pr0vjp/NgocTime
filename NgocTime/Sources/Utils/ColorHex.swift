@@ -37,10 +37,12 @@ struct AccentColorPreset: Identifiable, Hashable {
     let hex: String
 
     static let presets: [AccentColorPreset] = [
-        AccentColorPreset(id: "amber", name: "Vàng Timemark", hex: "#FFB800"),
-        AccentColorPreset(id: "emerald", name: "Xanh Ngọc", hex: "#00C2A8"),
-        AccentColorPreset(id: "blue", name: "Xanh Dương", hex: "#2F80ED"),
-        AccentColorPreset(id: "coral", name: "Đỏ Cam", hex: "#FF5733"),
-        AccentColorPreset(id: "white", name: "Trắng Tinh", hex: "#FFFFFF")
+        AccentColorPreset(id: "amber", name: "Vàng", hex: "#FFB800"),
+        AccentColorPreset(id: "emerald", name: "Ngọc", hex: "#00C2A8"),
+        AccentColorPreset(id: "blue", name: "Xanh dương", hex: "#2F80ED"),
+        AccentColorPreset(id: "coral", name: "Đỏ cam", hex: "#FF5733"),
+        AccentColorPreset(id: "crimson", name: "Đỏ đậm", hex: "#EF4444"),
+        AccentColorPreset(id: "violet", name: "Tím", hex: "#8B5CF6"),
+        AccentColorPreset(id: "white", name: "Trắng", hex: "#FFFFFF")
     ]
 }

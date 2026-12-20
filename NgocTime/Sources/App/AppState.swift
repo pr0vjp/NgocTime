@@ -4,7 +4,7 @@ import UIKit
 import CoreLocation
 import Combine
 
-/// Trạng thái trung tâm của ứng dụng NgọcTime, tự động lưu cấu hình và đồng bộ đồng hồ/bản đồ.
+/// Trạng thái trung tâm của ứng dụng NgọcTime v2.0, quản lý cấu hình, thời tiết, la bàn, bản đồ và album bền vững.
 @MainActor
 final class AppState: ObservableObject {
     @Published var config: WatermarkConfig {
@@ -15,7 +15,8 @@ final class AppState: ObservableObject {
     }
     @Published var now: Date = Date()
     @Published var mapSnapshot: UIImage?
-    @Published var recentItems: [RecentMediaItem] = []
+    @Published var currentWeather: WeatherInfo?
+    @Published var albumRecords: [AlbumMediaRecord] = []
     @Published var statusBannerMessage: String?
     @Published var isProcessingMedia: Bool = false
     @Published var processingLabel: String = ""
@@ -41,6 +42,7 @@ final class AppState: ObservableObject {
             self.captureSettings = CaptureSettings()
         }
 
+        self.albumRecords = MediaStorageService.loadRecords()
         startClock()
     }
 
@@ -83,7 +85,7 @@ final class AppState: ObservableObject {
         return cachedLogoImage
     }
 
-    /// Tạo dữ liệu StampData tại thời điểm hiện tại dựa theo GPS thật hoặc chỉnh tay.
+    /// Tạo dữ liệu StampData tại thời điểm hiện tại dựa theo GPS/thời tiết/la bàn thật hoặc chỉnh tay.
     func makeCurrentStampData(locationManager: LocationManager, at overrideDate: Date? = nil) -> StampData {
         let effectiveDate = overrideDate ?? config.effectiveDate(now: now)
 
@@ -113,6 +115,28 @@ final class AppState: ObservableObject {
             hasValidLocation = false
         }
 
+        let heading: Double? = config.useManualHeading
+            ? config.manualHeadingDegrees
+            : locationManager.headingDegrees
+
+        let weatherText: String?
+        let tempC: Double?
+        let symbol: String?
+        if config.useManualWeather {
+            let sym = WeatherService.symbol(for: config.manualWeatherCondition)
+            weatherText = "\(sym) \(Int(config.manualTemperatureC.rounded()))°C • \(config.manualWeatherCondition) • \(config.manualHumidity)%"
+            tempC = config.manualTemperatureC
+            symbol = sym
+        } else if let w = currentWeather {
+            weatherText = w.formattedSummary
+            tempC = w.temperatureC
+            symbol = w.symbol
+        } else {
+            weatherText = nil
+            tempC = nil
+            symbol = nil
+        }
+
         let cachedMap = hasValidLocation
             ? (MapSnapshotService.shared.cachedSnapshot(latitude: lat, longitude: lon, hybrid: config.mapHybridStyle) ?? mapSnapshot)
             : nil
@@ -124,14 +148,17 @@ final class AppState: ObservableObject {
             longitude: lon,
             altitude: alt,
             hasValidLocation: hasValidLocation,
+            headingDegrees: heading,
+            weatherText: weatherText,
+            temperatureC: tempC,
+            weatherSymbol: symbol,
             mapSnapshot: cachedMap,
             customLogo: customLogoImage,
             verificationCode: StampData.makeVerificationCode(from: effectiveDate, lat: lat, lon: lon)
         )
     }
 
-    func refreshMiniMapIfNeeded(locationManager: LocationManager) {
-        guard config.showMiniMap else { return }
+    func refreshMiniMapAndWeatherIfNeeded(locationManager: LocationManager) {
         let lat: Double
         let lon: Double
         if config.useManualLocation {
@@ -144,20 +171,29 @@ final class AppState: ObservableObject {
             return
         }
 
-        if let cached = MapSnapshotService.shared.cachedSnapshot(latitude: lat, longitude: lon, hybrid: config.mapHybridStyle) {
-            if mapSnapshot !== cached {
-                mapSnapshot = cached
+        if config.showMiniMap {
+            if let cached = MapSnapshotService.shared.cachedSnapshot(latitude: lat, longitude: lon, hybrid: config.mapHybridStyle) {
+                if mapSnapshot !== cached {
+                    mapSnapshot = cached
+                }
+            } else {
+                MapSnapshotService.shared.loadSnapshotIfNeeded(
+                    latitude: lat,
+                    longitude: lon,
+                    hybrid: config.mapHybridStyle
+                ) { [weak self] image in
+                    if let image = image {
+                        self?.mapSnapshot = image
+                    }
+                }
             }
-            return
         }
 
-        MapSnapshotService.shared.loadSnapshotIfNeeded(
-            latitude: lat,
-            longitude: lon,
-            hybrid: config.mapHybridStyle
-        ) { [weak self] image in
-            if let image = image {
-                self?.mapSnapshot = image
+        if config.showWeather && !config.useManualWeather {
+            WeatherService.shared.fetchWeatherIfNeeded(latitude: lat, longitude: lon) { [weak self] info in
+                if let info = info {
+                    self?.currentWeather = info
+                }
             }
         }
     }
@@ -171,35 +207,49 @@ final class AppState: ObservableObject {
         }
     }
 
-    func addRecentPhoto(_ image: UIImage) {
-        let thumb = makeThumbnail(from: image)
-        recentItems.insert(RecentMediaItem(createdAt: Date(), kind: .photo(image), thumbnail: thumb), at: 0)
-        if recentItems.count > 20 {
-            recentItems.removeLast(recentItems.count - 20)
+    func savePhotoToAlbum(_ image: UIImage, address: String) {
+        if let rec = MediaStorageService.savePhoto(
+            image,
+            address: address,
+            templateName: config.template.displayName,
+            note: config.note
+        ) {
+            albumRecords.insert(rec, at: 0)
+            MediaStorageService.saveRecords(albumRecords)
         }
     }
 
-    func addRecentVideo(_ url: URL, thumbnail: UIImage) {
-        recentItems.insert(RecentMediaItem(createdAt: Date(), kind: .video(url), thumbnail: thumbnail), at: 0)
-        if recentItems.count > 20 {
-            recentItems.removeLast(recentItems.count - 20)
+    func saveVideoToAlbum(tempURL: URL, thumbnail: UIImage, durationSeconds: Double, address: String) {
+        if let rec = MediaStorageService.saveVideo(
+            from: tempURL,
+            thumbnail: thumbnail,
+            durationSeconds: durationSeconds,
+            address: address,
+            templateName: config.template.displayName,
+            note: config.note
+        ) {
+            albumRecords.insert(rec, at: 0)
+            MediaStorageService.saveRecords(albumRecords)
         }
+    }
+
+    func deleteAlbumRecords(ids: Set<UUID>) {
+        let toDelete = albumRecords.filter { ids.contains($0.id) }
+        for rec in toDelete {
+            MediaStorageService.deleteRecord(rec)
+        }
+        albumRecords.removeAll { ids.contains($0.id) }
+        MediaStorageService.saveRecords(albumRecords)
+    }
+
+    var latestThumbnail: UIImage? {
+        guard let first = albumRecords.first else { return nil }
+        return MediaStorageService.loadImage(for: first.thumbnailFilename)
     }
 
     func resetAllSettings() {
         config = WatermarkConfig()
         captureSettings = CaptureSettings()
         showToast("Đã khôi phục cài đặt mặc định")
-    }
-
-    private func makeThumbnail(from image: UIImage) -> UIImage {
-        let size = CGSize(width: 140, height: 140)
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { _ in
-            let aspect = max(size.width / max(1, image.size.width), size.height / max(1, image.size.height))
-            let drawSize = CGSize(width: image.size.width * aspect, height: image.size.height * aspect)
-            let origin = CGPoint(x: (size.width - drawSize.width) / 2, y: (size.height - drawSize.height) / 2)
-            image.draw(in: CGRect(origin: origin, size: drawSize))
-        }
     }
 }

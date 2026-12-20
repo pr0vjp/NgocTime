@@ -5,6 +5,7 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var showResetConfirm = false
+    @State private var albumSizeText = "0 MB"
 
     var body: some View {
         NavigationView {
@@ -15,6 +16,25 @@ struct SettingsSheet: View {
                     Toggle("Lưu thêm 1 bản ảnh gốc không dấu", isOn: $appState.captureSettings.saveOriginalCopy)
                 }
 
+                Section("Album & Bộ nhớ nội bộ") {
+                    HStack {
+                        Text("Số lượng trong Album NgọcTime")
+                        Spacer()
+                        Text("\(appState.albumRecords.count) mục")
+                            .foregroundColor(.secondary)
+                    }
+                    HStack {
+                        Text("Dung lượng Album")
+                        Spacer()
+                        Text(albumSizeText)
+                            .foregroundColor(.secondary)
+                    }
+                    Button("Dọn tệp tạm (Cache)") {
+                        MediaStorageService.clearTemporaryCache()
+                        appState.showToast("Đã dọn tệp tạm")
+                    }
+                }
+
                 Section("Cài đặt dấu mặc định") {
                     Button(role: .destructive) {
                         showResetConfirm = true
@@ -23,11 +43,11 @@ struct SettingsSheet: View {
                     }
                 }
 
-                Section("Hướng dẫn chứng chỉ & Quyền ứng dụng") {
+                Section("Thông tin ứng dụng") {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("NgọcTime • Phiên bản 1.0.0")
+                        Text("NgọcTime • Phiên bản 2.0.0 (Timemark Pro Full)")
                             .font(.subheadline.weight(.semibold))
-                        Text("Đóng gói tối ưu cho cài đặt qua chứng chỉ trên iPhone (ESign, GBox, Feather, KSign, Scarlet). Để GPS và Lưu ảnh hoạt động ổn định, hãy cho phép đầy đủ quyền Camera, Micro, Vị trí và Thư viện ảnh.")
+                        Text("Tích hợp 10 mẫu dấu (Chấm công, Công trường, Nghiệm thu, Giao vận, La bàn, Du lịch), 8 bộ lọc màu, hẹn giờ chụp, thời tiết GPS trực tiếp, la bàn vector, tem/con dấu kiểm định và Album quản lý ảnh/video bền vững ngay trong app.")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
@@ -48,13 +68,18 @@ struct SettingsSheet: View {
                         .fontWeight(.bold)
                 }
             }
+            .onAppear {
+                let bytes = MediaStorageService.albumSizeBytes()
+                let mb = Double(bytes) / (1024.0 * 1024.0)
+                albumSizeText = String(format: "%.2f MB", mb)
+            }
             .alert("Khôi phục mặc định?", isPresented: $showResetConfirm) {
                 Button("Khôi phục", role: .destructive) {
                     appState.resetAllSettings()
                 }
                 Button("Hủy", role: .cancel) {}
             } message: {
-                Text("Toàn bộ mẫu dấu, ghi chú và thời gian/vị trí chỉnh tay sẽ trở về mặc định.")
+                Text("Toàn bộ mẫu dấu, ghi chú và thời gian/vị trí/thời tiết chỉnh tay sẽ trở về mặc định.")
             }
         }
     }

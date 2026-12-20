@@ -133,10 +133,17 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.2-${{ github.run_number }}
-          name: NgọcTime v1.0.2 (Build #${{ github.run_number }})
+          tag_name: v2.0.0-${{ github.run_number }}
+          name: NgọcTime v2.0.0 — Timemark Pro Full (Build #${{ github.run_number }})
           body: |
-            File `NgocTime.ipa` (ARM64 cho iOS 16.0+, đã ký ad-hoc chuẩn `LC_CODE_SIGNATURE` và ưu tiên Xcode 16 / iOS 18 SDK) tối ưu ký bằng chứng chỉ trên iPhone qua **ESign / GBox / Feather / KSign / Scarlet**.
+            File `NgocTime.ipa` v2.0.0 (ARM64 cho iOS 16.0–27.3+, Xcode 16 / SDK 18.5, đã ký ad-hoc chuẩn `LC_CODE_SIGNATURE`) sẵn sàng ký chứng chỉ qua **ESign / GBox / Feather / KSign / Scarlet**.
+
+            **Tính năng mới v2.0.0:**
+            - 10 mẫu dấu chuyên nghiệp lọc theo 6 danh mục (Chấm công, Công trường, Nghiệm thu 2 cột, Giao vận, La bàn vector, Du lịch Check-in)
+            - 7 tem/con dấu kiểm định đóng chéo sắc nét (có chế độ tự nhập chữ)
+            - Thời tiết GPS trực tiếp (Open-Meteo miễn phí) & La bàn hướng Bắc thật (hỗ trợ chỉnh tay)
+            - 8 bộ lọc màu CoreImage, thanh bù sáng EV, hẹn giờ chụp (3s/5s/10s), thanh chỉnh nhanh ghi chú/ca làm/tem
+            - Album NgọcTime bền vững lưới 3 cột ngay trong app (lọc Ảnh/Video, chọn nhiều mục chia sẻ/xóa, zoom chi tiết)
           files: build/NgocTime.ipa
           draft: false
           prerelease: false
