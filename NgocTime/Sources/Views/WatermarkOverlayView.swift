@@ -1,20 +1,25 @@
 import SwiftUI
 
-/// Hiển thị dấu NgọcTime WYSIWYG (kèm tem kiểm định nổi ở góc đối diện nếu bật) ngay trên khung ngắm camera/ảnh.
+/// Hiển thị dấu NgọcTime WYSIWYG (kèm tem kiểm định nổi), tự động xoay theo hướng cầm máy dọc/ngang.
 struct WatermarkOverlayView: View {
     let data: StampData
     let config: WatermarkConfig
-    let containerWidth: CGFloat
+    let containerSize: CGSize
+    var orientation: DeviceCaptureOrientation = .portrait
     var onTap: (() -> Void)? = nil
 
     var body: some View {
-        let cardWidth = min(max(190, containerWidth * 0.66 * CGFloat(config.scale)), containerWidth * 0.92)
+        let virtualW = orientation.isLandscape ? containerSize.height : containerSize.width
+        let virtualH = orientation.isLandscape ? containerSize.width : containerSize.height
+        let minSide = max(120, min(virtualW, virtualH))
+
+        let cardWidth = min(max(180, minSide * 0.66 * CGFloat(config.scale)), max(180, virtualW * 0.90))
         let cardImage = WatermarkRenderer.renderWatermarkCard(
             data: data,
             config: config,
             targetCardWidth: cardWidth
         )
-        let stickerSize = max(72, containerWidth * 0.19 * CGFloat(config.scale))
+        let stickerSize = max(64, minSide * 0.18 * CGFloat(config.scale))
         let stickerImage = WatermarkRenderer.renderStickerStamp(
             sticker: config.sticker,
             customText: config.customStickerText,
@@ -79,5 +84,9 @@ struct WatermarkOverlayView: View {
             }
             .padding(12)
         }
+        .frame(width: max(1, virtualW), height: max(1, virtualH))
+        .rotationEffect(.degrees(orientation.uiRotationDegrees))
+        .frame(width: max(1, containerSize.width), height: max(1, containerSize.height))
+        .animation(.easeInOut(duration: 0.25), value: orientation)
     }
 }

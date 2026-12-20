@@ -38,6 +38,15 @@ enum AspectRatioOption: String, CaseIterable, Codable, Identifiable {
         case .ratio1x1: return 1.0
         }
     }
+
+    /// Tỷ lệ chiều rộng / chiều cao ở chế độ ngang (landscape).
+    var landscapeWidthOverHeight: CGFloat {
+        switch self {
+        case .ratio4x3: return 4.0 / 3.0
+        case .ratio16x9: return 16.0 / 9.0
+        case .ratio1x1: return 1.0
+        }
+    }
 }
 
 enum FlashOption: String, CaseIterable, Codable, Identifiable {
@@ -83,6 +92,7 @@ struct CaptureSettings: Codable, Equatable {
     var filter: CameraFilter = .original
     var timer: TimerOption = .off
     var exposureBias: Float = 0.0
+    var autoRotateWatermark: Bool = true
 
     init() {}
 
@@ -98,6 +108,7 @@ struct CaptureSettings: Codable, Equatable {
         filter = try c.decodeIfPresent(CameraFilter.self, forKey: .filter) ?? .original
         timer = try c.decodeIfPresent(TimerOption.self, forKey: .timer) ?? .off
         exposureBias = try c.decodeIfPresent(Float.self, forKey: .exposureBias) ?? 0.0
+        autoRotateWatermark = try c.decodeIfPresent(Bool.self, forKey: .autoRotateWatermark) ?? true
     }
 }
 

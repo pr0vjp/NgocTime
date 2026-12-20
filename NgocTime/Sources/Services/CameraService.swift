@@ -239,7 +239,11 @@ final class CameraService: NSObject, ObservableObject {
         }
     }
 
-    func capturePhoto(flash: FlashOption, completion: @escaping (Result<UIImage, Error>) -> Void) {
+    func capturePhoto(
+        flash: FlashOption,
+        videoOrientation: AVCaptureVideoOrientation = .portrait,
+        completion: @escaping (Result<UIImage, Error>) -> Void
+    ) {
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
             guard self.session.isRunning else {
@@ -256,27 +260,31 @@ final class CameraService: NSObject, ObservableObject {
             }
             if let connection = self.photoOutput.connection(with: .video),
                connection.isVideoOrientationSupported {
-                connection.videoOrientation = .portrait
+                connection.videoOrientation = videoOrientation
             }
             self.photoOutput.capturePhoto(with: settings, delegate: self)
         }
     }
 
-    func startRecording(flash: FlashOption, completion: @escaping (Result<URL, Error>) -> Void) {
+    func startRecording(
+        flash: FlashOption,
+        videoOrientation: AVCaptureVideoOrientation = .portrait,
+        completion: @escaping (Result<URL, Error>) -> Void
+    ) {
         // Yêu cầu quyền micro nếu chưa hỏi để quay video có tiếng
         if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
             AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
                 if granted {
                     self?.sessionQueue.async {
                         self?.attachMicrophoneIfNeeded()
-                        self?.beginMovieRecording(flash: flash, completion: completion)
+                        self?.beginMovieRecording(flash: flash, videoOrientation: videoOrientation, completion: completion)
                     }
                 } else {
-                    self?.beginMovieRecording(flash: flash, completion: completion)
+                    self?.beginMovieRecording(flash: flash, videoOrientation: videoOrientation, completion: completion)
                 }
             }
         } else {
-            beginMovieRecording(flash: flash, completion: completion)
+            beginMovieRecording(flash: flash, videoOrientation: videoOrientation, completion: completion)
         }
     }
 
@@ -291,7 +299,11 @@ final class CameraService: NSObject, ObservableObject {
         session.commitConfiguration()
     }
 
-    private func beginMovieRecording(flash: FlashOption, completion: @escaping (Result<URL, Error>) -> Void) {
+    private func beginMovieRecording(
+        flash: FlashOption,
+        videoOrientation: AVCaptureVideoOrientation,
+        completion: @escaping (Result<URL, Error>) -> Void
+    ) {
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
             guard !self.movieOutput.isRecording else { return }
@@ -311,7 +323,7 @@ final class CameraService: NSObject, ObservableObject {
 
             if let connection = self.movieOutput.connection(with: .video),
                connection.isVideoOrientationSupported {
-                connection.videoOrientation = .portrait
+                connection.videoOrientation = videoOrientation
             }
 
             let tempURL = FileManager.default.temporaryDirectory

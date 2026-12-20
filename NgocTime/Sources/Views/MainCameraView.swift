@@ -5,6 +5,11 @@ struct MainCameraView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var locationManager: LocationManager
     @StateObject private var cameraService = CameraService()
+    @StateObject private var orientationManager = DeviceOrientationManager()
+
+    private var effectiveOrientation: DeviceCaptureOrientation {
+        appState.captureSettings.autoRotateWatermark ? orientationManager.orientation : .portrait
+    }
 
     @State private var showTemplatePicker = false
     @State private var showEditorSheet = false
@@ -78,10 +83,12 @@ struct MainCameraView: View {
         .onAppear {
             locationManager.requestAndStart()
             cameraService.checkPermissionsAndConfigure()
+            orientationManager.start()
             appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)
         }
         .onDisappear {
             cancelCountdown()
+            orientationManager.stop()
             cameraService.stopSession()
         }
         .onChange(of: locationManager.currentLocation) { _ in
@@ -142,6 +149,8 @@ struct MainCameraView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(appState.captureSettings.flash == .on ? Color(hex: appState.config.accentHex) : .white)
                     .frame(width: 34, height: 34)
+                    .rotationEffect(.degrees(effectiveOrientation.uiRotationDegrees))
+                    .animation(.easeInOut(duration: 0.25), value: effectiveOrientation)
             }
 
             // Hẹn giờ
@@ -158,6 +167,8 @@ struct MainCameraView: View {
                 }
                 .foregroundColor(appState.captureSettings.timer != .off ? Color(hex: appState.config.accentHex) : .white.opacity(0.85))
                 .frame(minWidth: 34, minHeight: 34)
+                .rotationEffect(.degrees(effectiveOrientation.uiRotationDegrees))
+                .animation(.easeInOut(duration: 0.25), value: effectiveOrientation)
             }
 
             // Tỷ lệ khung hình
@@ -174,6 +185,8 @@ struct MainCameraView: View {
                     .padding(.vertical, 5)
                     .background(Color.white.opacity(0.16))
                     .clipShape(Capsule())
+                    .rotationEffect(.degrees(effectiveOrientation.uiRotationDegrees))
+                    .animation(.easeInOut(duration: 0.25), value: effectiveOrientation)
             }
 
             // Bộ lọc màu & EV
@@ -186,6 +199,8 @@ struct MainCameraView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor((showFilterStrip || appState.captureSettings.filter != .original) ? Color(hex: appState.config.accentHex) : .white.opacity(0.85))
                     .frame(width: 34, height: 34)
+                    .rotationEffect(.degrees(effectiveOrientation.uiRotationDegrees))
+                    .animation(.easeInOut(duration: 0.25), value: effectiveOrientation)
             }
 
             // Lưới 3x3
@@ -196,6 +211,8 @@ struct MainCameraView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(appState.captureSettings.showGrid ? Color(hex: appState.config.accentHex) : .white.opacity(0.65))
                     .frame(width: 32, height: 32)
+                    .rotationEffect(.degrees(effectiveOrientation.uiRotationDegrees))
+                    .animation(.easeInOut(duration: 0.25), value: effectiveOrientation)
             }
 
             Spacer()
@@ -208,6 +225,8 @@ struct MainCameraView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(.white)
                     .frame(width: 34, height: 34)
+                    .rotationEffect(.degrees(effectiveOrientation.uiRotationDegrees))
+                    .animation(.easeInOut(duration: 0.25), value: effectiveOrientation)
             }
             .disabled(cameraService.isRecording)
 
@@ -219,6 +238,8 @@ struct MainCameraView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(.white)
                     .frame(width: 34, height: 34)
+                    .rotationEffect(.degrees(effectiveOrientation.uiRotationDegrees))
+                    .animation(.easeInOut(duration: 0.25), value: effectiveOrientation)
             }
         }
         .padding(.horizontal, 12)
@@ -275,13 +296,14 @@ struct MainCameraView: View {
                             .allowsHitTesting(false)
                     }
 
-                    // Watermark NgọcTime live (kèm tem kiểm định nếu bật)
+                    // Watermark NgọcTime live (tự xoay theo cảm biến máy dọc/ngang)
                     if maxW > 10 && maxH > 10 {
                         let stampData = appState.makeCurrentStampData(locationManager: locationManager)
                         WatermarkOverlayView(
                             data: stampData,
                             config: appState.config,
-                            containerWidth: fittedSize.width
+                            containerSize: fittedSize,
+                            orientation: effectiveOrientation
                         ) {
                             showEditorSheet = true
                         }
@@ -533,6 +555,8 @@ struct MainCameraView: View {
                 .frame(minWidth: 30, minHeight: 24)
                 .background(isActive ? Color.white.opacity(0.18) : Color.clear)
                 .clipShape(Capsule())
+                .rotationEffect(.degrees(effectiveOrientation.uiRotationDegrees))
+                .animation(.easeInOut(duration: 0.25), value: effectiveOrientation)
         }
     }
 
@@ -661,6 +685,8 @@ struct MainCameraView: View {
                         }
                         .foregroundColor(.white)
                         .frame(minWidth: 48, minHeight: 48)
+                        .rotationEffect(.degrees(effectiveOrientation.uiRotationDegrees))
+                        .animation(.easeInOut(duration: 0.25), value: effectiveOrientation)
                     }
 
                     Button {
@@ -674,6 +700,8 @@ struct MainCameraView: View {
                         }
                         .foregroundColor(Color(hex: appState.config.accentHex))
                         .frame(minWidth: 48, minHeight: 48)
+                        .rotationEffect(.degrees(effectiveOrientation.uiRotationDegrees))
+                        .animation(.easeInOut(duration: 0.25), value: effectiveOrientation)
                     }
                 }
             }
@@ -769,8 +797,12 @@ struct MainCameraView: View {
         let captureSettings = appState.captureSettings
         let capturedTimestamp = capturedConfig.effectiveDate(now: Date())
         let isFront = (cameraService.currentPosition == .front)
+        let capturedOrientation = effectiveOrientation
 
-        cameraService.capturePhoto(flash: captureSettings.flash) { result in
+        cameraService.capturePhoto(
+            flash: captureSettings.flash,
+            videoOrientation: capturedOrientation.captureVideoOrientation
+        ) { result in
             switch result {
             case .failure(let error):
                 appState.showToast("Lỗi chụp ảnh: \(error.localizedDescription)")
@@ -792,6 +824,7 @@ struct MainCameraView: View {
                         let cropped = WatermarkRenderer.normalizeAndCrop(
                             rawImage,
                             aspectRatio: captureSettings.aspectRatio,
+                            isLandscape: capturedOrientation.isLandscape,
                             mirrorHorizontally: shouldMirror
                         )
                         return ImageFilterService.apply(captureSettings.filter, to: cropped)
@@ -820,10 +853,14 @@ struct MainCameraView: View {
 
     private func startStampedVideoRecording() {
         let capturedConfig = appState.config
+        let capturedOrientation = effectiveOrientation
         videoRecordStartStampDate = capturedConfig.effectiveDate(now: Date())
         var initialStampData = appState.makeCurrentStampData(locationManager: locationManager, at: videoRecordStartStampDate)
 
-        cameraService.startRecording(flash: appState.captureSettings.flash) { result in
+        cameraService.startRecording(
+            flash: appState.captureSettings.flash,
+            videoOrientation: capturedOrientation.captureVideoOrientation
+        ) { result in
             switch result {
             case .failure(let error):
                 appState.showToast("Lỗi quay video: \(error.localizedDescription)")

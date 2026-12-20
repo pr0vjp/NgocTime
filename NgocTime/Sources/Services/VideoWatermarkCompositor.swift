@@ -154,6 +154,36 @@ enum VideoWatermarkCompositor {
         }
 
         parentLayer.addSublayer(watermarkLayer)
+
+        // Vẽ thêm tem / con dấu kiểm định ở góc đối diện (nếu bật)
+        let stickerSize = max(72, minSide * 0.16 * CGFloat(config.scale))
+        if let stickerImg = WatermarkRenderer.renderStickerStamp(
+            sticker: config.sticker,
+            customText: config.customStickerText,
+            date: startDate,
+            targetSize: stickerSize,
+            renderScale: 1.0
+        ), let stickerCG = stickerImg.cgImage {
+            let stickerPosition: WatermarkPosition
+            switch config.position {
+            case .bottomLeft: stickerPosition = .topRight
+            case .bottomRight: stickerPosition = .topLeft
+            case .topLeft: stickerPosition = .bottomRight
+            case .topRight: stickerPosition = .bottomLeft
+            }
+            let sOrigin = coreAnimationOrigin(
+                cardSize: stickerImg.size,
+                canvasSize: renderSize,
+                position: stickerPosition,
+                margin: margin
+            )
+            let stickerLayer = CALayer()
+            stickerLayer.frame = CGRect(origin: sOrigin, size: stickerImg.size)
+            stickerLayer.contents = stickerCG
+            stickerLayer.contentsGravity = .resizeAspect
+            parentLayer.addSublayer(stickerLayer)
+        }
+
         videoComposition.animationTool = AVVideoCompositionCoreAnimationTool(
             postProcessingAsVideoLayer: videoLayer,
             in: parentLayer

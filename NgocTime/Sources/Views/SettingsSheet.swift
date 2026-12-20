@@ -11,6 +11,7 @@ struct SettingsSheet: View {
         NavigationView {
             Form {
                 Section("Camera") {
+                    Toggle("Tự động xoay dấu khi xoay ngang máy", isOn: $appState.captureSettings.autoRotateWatermark)
                     Toggle("Hiện lưới bố cục 3×3", isOn: $appState.captureSettings.showGrid)
                     Toggle("Lật ảnh camera trước đúng góc nhìn", isOn: $appState.captureSettings.mirrorFrontCamera)
                     Toggle("Lưu thêm 1 bản ảnh gốc không dấu", isOn: $appState.captureSettings.saveOriginalCopy)
@@ -45,9 +46,9 @@ struct SettingsSheet: View {
 
                 Section("Thông tin ứng dụng") {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("NgọcTime • Phiên bản 2.0.0 (Timemark Pro Full)")
+                        Text("NgọcTime • Phiên bản 2.1.0 (Timemark Pro Full)")
                             .font(.subheadline.weight(.semibold))
-                        Text("Tích hợp 10 mẫu dấu (Chấm công, Công trường, Nghiệm thu, Giao vận, La bàn, Du lịch), 8 bộ lọc màu, hẹn giờ chụp, thời tiết GPS trực tiếp, la bàn vector, tem/con dấu kiểm định và Album quản lý ảnh/video bền vững ngay trong app.")
+                        Text("Hỗ trợ tự động xoay dấu ngày giờ, logo, tem, ảnh và video khi xoay ngang máy (kể cả khi bật Khóa xoay màn hình), 10 mẫu dấu, 8 bộ lọc màu, hẹn giờ chụp, thời tiết GPS trực tiếp, la bàn vector và Album nội bộ.")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }

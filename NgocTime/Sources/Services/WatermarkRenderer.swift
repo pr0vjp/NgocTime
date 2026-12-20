@@ -157,6 +157,7 @@ enum WatermarkRenderer {
     static func normalizeAndCrop(
         _ image: UIImage,
         aspectRatio: AspectRatioOption,
+        isLandscape: Bool = false,
         mirrorHorizontally: Bool
     ) -> UIImage {
         var up = normalizedUpImage(image)
@@ -171,7 +172,7 @@ enum WatermarkRenderer {
             }
         }
 
-        let targetRatio = aspectRatio.portraitWidthOverHeight
+        let targetRatio = isLandscape ? aspectRatio.landscapeWidthOverHeight : aspectRatio.portraitWidthOverHeight
         let currentRatio = up.size.width / max(1, up.size.height)
         if abs(currentRatio - targetRatio) < 0.015 {
             return up

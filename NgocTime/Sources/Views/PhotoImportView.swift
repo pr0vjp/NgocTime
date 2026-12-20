@@ -39,7 +39,8 @@ struct PhotoImportView: View {
                             WatermarkOverlayView(
                                 data: stampData,
                                 config: appState.config,
-                                containerWidth: fitted.width
+                                containerSize: fitted,
+                                orientation: .portrait
                             ) {
                                 showEditor = true
                             }
