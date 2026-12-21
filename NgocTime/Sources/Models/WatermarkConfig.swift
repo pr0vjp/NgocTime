@@ -42,6 +42,7 @@ struct WatermarkConfig: Codable, Equatable {
     var note: String = ""
     var customBadgeText: String = "NgọcTime • Đã xác thực"
     var customLogoData: Data? = nil
+    var useBuiltInBrandLogo: Bool = true
     var sticker: StampSticker = .none
     var customStickerText: String = "ĐÃ XÁC THỰC"
     var attendanceShiftLabel: String = "VÀO CA"
@@ -115,6 +116,7 @@ struct WatermarkConfig: Codable, Equatable {
         note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
         customBadgeText = try c.decodeIfPresent(String.self, forKey: .customBadgeText) ?? "NgọcTime • Đã xác thực"
         customLogoData = try c.decodeIfPresent(Data.self, forKey: .customLogoData)
+        useBuiltInBrandLogo = try c.decodeIfPresent(Bool.self, forKey: .useBuiltInBrandLogo) ?? true
         sticker = try c.decodeIfPresent(StampSticker.self, forKey: .sticker) ?? .none
         customStickerText = try c.decodeIfPresent(String.self, forKey: .customStickerText) ?? "ĐÃ XÁC THỰC"
         attendanceShiftLabel = try c.decodeIfPresent(String.self, forKey: .attendanceShiftLabel) ?? "VÀO CA"

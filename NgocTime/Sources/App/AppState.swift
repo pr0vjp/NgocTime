@@ -72,17 +72,17 @@ final class AppState: ObservableObject {
     }
 
     var customLogoImage: UIImage? {
-        guard let data = config.customLogoData else {
-            cachedLogoDataHash = nil
-            cachedLogoImage = nil
-            return nil
+        if let data = config.customLogoData {
+            let hash = data.hashValue
+            if hash != cachedLogoDataHash {
+                cachedLogoDataHash = hash
+                cachedLogoImage = UIImage(data: data)
+            }
+            return cachedLogoImage
         }
-        let hash = data.hashValue
-        if hash != cachedLogoDataHash {
-            cachedLogoDataHash = hash
-            cachedLogoImage = UIImage(data: data)
-        }
-        return cachedLogoImage
+        cachedLogoDataHash = nil
+        cachedLogoImage = nil
+        return config.useBuiltInBrandLogo ? UIImage(named: "BrandLogo") : nil
     }
 
     /// Tạo dữ liệu StampData tại thời điểm hiện tại dựa theo GPS/thời tiết/la bàn thật hoặc chỉnh tay.

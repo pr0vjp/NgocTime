@@ -45,14 +45,30 @@ struct SettingsSheet: View {
                 }
 
                 Section("Thông tin ứng dụng") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("NgọcTime • Phiên bản 2.1.0 (Timemark Pro Full)")
-                            .font(.subheadline.weight(.semibold))
-                        Text("Hỗ trợ tự động xoay dấu ngày giờ, logo, tem, ảnh và video khi xoay ngang máy (kể cả khi bật Khóa xoay màn hình), 10 mẫu dấu, 8 bộ lọc màu, hẹn giờ chụp, thời tiết GPS trực tiếp, la bàn vector và Album nội bộ.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                    HStack(spacing: 12) {
+                        Image("BrandLogo")
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: 52, height: 52)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(Color.white.opacity(0.18), lineWidth: 1)
+                            )
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("NgọcTime • Phiên bản 2.2.0")
+                                .font(.subheadline.weight(.bold))
+                            Text("Timemark Pro Full • Logo 3D Glass mới")
+                                .font(.caption)
+                                .foregroundColor(Color(hex: "#00C2A8"))
+                        }
                     }
                     .padding(.vertical, 4)
+
+                    Text("Hỗ trợ tự động xoay dấu ngày giờ, logo, tem, ảnh và video khi xoay ngang máy (kể cả khi bật Khóa xoay màn hình), 10 mẫu dấu, 8 bộ lọc màu, hẹn giờ chụp, thời tiết GPS trực tiếp, la bàn vector và Album nội bộ.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
 
                     Button("Mở Cài đặt quyền iPhone") {
                         if let url = URL(string: UIApplication.openSettingsURLString) {

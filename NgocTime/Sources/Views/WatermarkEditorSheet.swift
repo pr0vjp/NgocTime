@@ -261,13 +261,16 @@ struct WatermarkEditorSheet: View {
                         TextField("NgọcTime • Đã xác thực", text: $appState.config.customBadgeText)
                     }
 
+                    Toggle("Hiển thị Logo NgọcTime mặc định", isOn: $appState.config.useBuiltInBrandLogo)
+                        .tint(Color(hex: appState.config.accentHex))
+
                     HStack {
                         let hasCustomLogo = appState.config.customLogoData != nil
                         PhotosPicker(selection: $selectedLogoItem, matching: .images) {
                             Label(hasCustomLogo ? "Đổi Logo tùy chỉnh" : "Chọn Logo tùy chỉnh", systemImage: "photo.circle")
                         }
                         Spacer()
-                        if let logo = appState.customLogoImage {
+                        if let logoData = appState.config.customLogoData, let logo = UIImage(data: logoData) {
                             Image(uiImage: logo)
                                 .resizable()
                                 .aspectRatio(contentMode: .fill)
@@ -278,6 +281,12 @@ struct WatermarkEditorSheet: View {
                             } label: {
                                 Image(systemName: "trash")
                             }
+                        } else if appState.config.useBuiltInBrandLogo {
+                            Image("BrandLogo")
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                                .frame(width: 30, height: 30)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
                         }
                     }
                 } header: {

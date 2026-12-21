@@ -133,15 +133,15 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.0-${{ github.run_number }}
-          name: NgọcTime v2.1.0 — Auto-Rotate Watermark (Build #${{ github.run_number }})
+          tag_name: v2.2.0-${{ github.run_number }}
+          name: NgọcTime v2.2.0 — New 3D Glass Logo (Build #${{ github.run_number }})
           body: |
-            File `NgocTime.ipa` v2.1.0 (ARM64 cho iOS 16.0–27.3+, Xcode 16 / SDK 18.5, đã ký ad-hoc chuẩn `LC_CODE_SIGNATURE`).
+            File `NgocTime.ipa` v2.2.0 (ARM64 cho iOS 16.0–27.3+, Xcode 16 / SDK 18.5, đã ký ad-hoc chuẩn `LC_CODE_SIGNATURE`).
 
-            **Tính năng mới v2.1.0:**
-            - Tự động xoay **dấu ngày giờ, logo, tem kiểm định, icon điều khiển và ảnh/video xuất** khi xoay ngang máy (cả trái/phải và cầm ngược), hoạt động ngay cả khi bật **Khóa xoay màn hình iPhone** (cảm biến CoreMotion).
-            - Đồng bộ thêm **tem/con dấu kiểm định** trực tiếp lên video xuất.
-            - Tùy chọn bật/tắt tự động xoay trong **Cài đặt → Camera**.
+            **Cập nhật mới v2.2.0:**
+            - Nâng cấp **App Icon & Logo NgọcTime mới** phong cách 3D Glass (xanh đêm → xanh ngọc bích, vòng đồng hồ vàng hổ phách 12 vạch & ghim GPS phát sáng).
+            - Tích hợp **Logo NgọcTime mặc định** ngay trong dấu ảnh/video (có công tắc bật/tắt hoặc đổi sang logo riêng trong mục *Sửa dấu*) và thẻ thương hiệu trong *Cài đặt*.
+            - Giữ nguyên toàn bộ tính năng v2.1.0: tự động xoay dấu khi xoay ngang máy (CoreMotion), 10 mẫu dấu, 7 tem kiểm định, 8 bộ lọc màu, thời tiết GPS, la bàn vector và Album nội bộ.
           files: build/NgocTime.ipa
           draft: false
           prerelease: false
