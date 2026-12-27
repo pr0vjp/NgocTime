@@ -25,10 +25,10 @@ struct WatermarkConfig: Codable, Equatable {
     var showDate: Bool = true
     var showWeekday: Bool = true
     var showAddress: Bool = true
-    var showCoordinates: Bool = true
+    var showCoordinates: Bool = false
     var showAltitude: Bool = false
-    var showCompass: Bool = true
-    var showWeather: Bool = true
+    var showCompass: Bool = false
+    var showWeather: Bool = false
     var showMiniMap: Bool = true
     var mapHybridStyle: Bool = false
     var showProjectName: Bool = true
@@ -155,5 +155,24 @@ struct WatermarkConfig: Codable, Equatable {
     mutating func setManualDate(_ targetDate: Date, now: Date = Date()) {
         manualBaseDate = targetDate
         manualAnchorRealDate = now
+    }
+
+    /// Đưa về bộ hiển thị gọn đẹp (khuyên dùng): chỉ giữ các thông tin cốt lõi nhất.
+    mutating func applyCleanPreset() {
+        showTime = true
+        showSeconds = true
+        showDate = true
+        showWeekday = true
+        showAddress = true
+        showMiniMap = true
+        showCoordinates = false
+        showAltitude = false
+        showCompass = false
+        showWeather = false
+        showVerifiedBadge = false
+        showNote = true
+        showProjectName = true
+        showPersonName = true
+        sticker = .none
     }
 }

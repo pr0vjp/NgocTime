@@ -13,6 +13,7 @@ struct MainCameraView: View {
 
     @State private var showTemplatePicker = false
     @State private var showEditorSheet = false
+    @State private var showQuickMapPicker = false
     @State private var showPhotoImport = false
     @State private var showMediaPreview = false
     @State private var showSettings = false
@@ -28,8 +29,6 @@ struct MainCameraView: View {
     // Hẹn giờ chụp ảnh
     @State private var countdownRemaining: Int = 0
     @State private var countdownTimer: Timer?
-
-    private let shiftOptions = ["VÀO CA", "TAN CA", "TĂNG CA", "KIỂM TRA"]
 
     var body: some View {
         ZStack {
@@ -123,6 +122,20 @@ struct MainCameraView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheet()
+        }
+        .sheet(isPresented: $showQuickMapPicker) {
+            MapLocationPickerView(
+                initialLatitude: appState.config.useManualLocation ? appState.config.manualLatitude : (locationManager.currentLocation?.coordinate.latitude ?? 10.776889),
+                initialLongitude: appState.config.useManualLocation ? appState.config.manualLongitude : (locationManager.currentLocation?.coordinate.longitude ?? 106.700806),
+                initialAddress: appState.config.useManualLocation ? appState.config.manualAddress : locationManager.currentAddress
+            ) { lat, lon, addr in
+                appState.config.useManualLocation = true
+                appState.config.manualLatitude = lat
+                appState.config.manualLongitude = lon
+                appState.config.manualAddress = addr
+                appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)
+                appState.showToast("Đã cập nhật vị trí dấu")
+            }
         }
         .alert("Ghi chú nhanh trên ảnh", isPresented: $showQuickNoteAlert) {
             TextField("Nhập nội dung ghi chú...", text: $quickNoteDraft)
@@ -461,71 +474,52 @@ struct MainCameraView: View {
         .background(Color(white: 0.08))
     }
 
-    // MARK: - Thanh nút tắt chỉnh nhanh (Ca làm, Ghi chú, Tem)
+    // MARK: - Thanh nút tắt gọn (Ghi chú • Bản đồ • Chỉnh dấu)
 
     private var quickChipsBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Button {
-                    quickNoteDraft = appState.config.note
-                    showQuickNoteAlert = true
-                } label: {
-                    Label(appState.config.note.isEmpty ? "Ghi chú" : appState.config.note, systemImage: "square.and.pencil")
-                        .font(.caption2.weight(.semibold))
-                        .lineLimit(1)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.white.opacity(0.14))
-                        .foregroundColor(.white)
-                        .clipShape(Capsule())
-                }
-
-                Button {
-                    if let idx = shiftOptions.firstIndex(of: appState.config.attendanceShiftLabel) {
-                        appState.config.attendanceShiftLabel = shiftOptions[(idx + 1) % shiftOptions.count]
-                    } else {
-                        appState.config.attendanceShiftLabel = shiftOptions[0]
-                    }
-                    appState.showToast("Ca làm: \(appState.config.attendanceShiftLabel)")
-                } label: {
-                    Label(appState.config.attendanceShiftLabel, systemImage: "clock.badge.checkmark")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color(hex: appState.config.accentHex).opacity(0.22))
-                        .foregroundColor(Color(hex: appState.config.accentHex))
-                        .clipShape(Capsule())
-                }
-
-                Button {
-                    let all = StampSticker.allCases
-                    if let idx = all.firstIndex(of: appState.config.sticker) {
-                        appState.config.sticker = all[(idx + 1) % all.count]
-                    }
-                } label: {
-                    Label(appState.config.sticker == .none ? "Tem: Tắt" : appState.config.sticker.displayName, systemImage: "checkmark.seal.fill")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(appState.config.sticker == .none ? Color.white.opacity(0.14) : Color(hex: appState.config.sticker.colorHex).opacity(0.26))
-                        .foregroundColor(appState.config.sticker == .none ? .white : Color(hex: appState.config.sticker.colorHex))
-                        .clipShape(Capsule())
-                }
-
-                Button {
-                    showEditorSheet = true
-                } label: {
-                    Label("Sửa giờ / GPS", systemImage: "location.circle.fill")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.white.opacity(0.14))
-                        .foregroundColor(.white)
-                        .clipShape(Capsule())
-                }
+        HStack(spacing: 8) {
+            Button {
+                quickNoteDraft = appState.config.note
+                showQuickNoteAlert = true
+            } label: {
+                Label(appState.config.note.isEmpty ? "Ghi chú" : appState.config.note, systemImage: "square.and.pencil")
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6)
+                    .background(Color.white.opacity(0.14))
+                    .foregroundColor(.white)
+                    .clipShape(Capsule())
             }
-            .padding(.horizontal, 14)
+
+            Button {
+                showQuickMapPicker = true
+            } label: {
+                Label(appState.config.useManualLocation ? "Vị trí tay" : "Chọn bản đồ", systemImage: "map.fill")
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6)
+                    .background(appState.config.useManualLocation ? Color(hex: appState.config.accentHex).opacity(0.24) : Color.white.opacity(0.14))
+                    .foregroundColor(appState.config.useManualLocation ? Color(hex: appState.config.accentHex) : .white)
+                    .clipShape(Capsule())
+            }
+
+            Button {
+                showEditorSheet = true
+            } label: {
+                Label(appState.config.useManualTime ? "Giờ tay" : "Giờ & Dấu", systemImage: "clock.fill")
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6)
+                    .background(appState.config.useManualTime ? Color(hex: appState.config.accentHex).opacity(0.24) : Color.white.opacity(0.14))
+                    .foregroundColor(appState.config.useManualTime ? Color(hex: appState.config.accentHex) : .white)
+                    .clipShape(Capsule())
+            }
         }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 14)
         .padding(.vertical, 6)
         .background(Color.black.opacity(0.95))
     }
