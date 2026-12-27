@@ -252,7 +252,7 @@ struct TemplatePickerSheet: View {
                 .padding()
             }
             .background(Color(UIColor.systemGroupedBackground))
-            .navigationTitle("Bộ mẫu NgọcTime (10)")
+            .navigationTitle("Bộ mẫu NgọcTime (14)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

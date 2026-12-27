@@ -28,6 +28,29 @@ struct WatermarkOverlayView: View {
         )
 
         ZStack {
+            // Logo riêng ở góc trên (nếu chọn logoPlacement == .topCorner)
+            if config.logoMode != .off, config.logoPlacement == .topCorner, let logoImg = data.customLogo {
+                let logoDim = max(36, minSide * 0.12 * CGFloat(config.logoScale))
+                VStack {
+                    HStack {
+                        if config.position == .topLeft {
+                            Spacer(minLength: 0)
+                        }
+                        Image(uiImage: logoImg)
+                            .resizable()
+                            .aspectRatio(contentMode: config.logoShape == .original ? .fit : .fill)
+                            .frame(width: logoDim, height: logoDim)
+                            .clipShape(RoundedRectangle(cornerRadius: config.logoShape == .circle ? logoDim / 2 : (config.logoShape == .rounded ? logoDim * 0.22 : 0)))
+                            .allowsHitTesting(false)
+                        if config.position != .topLeft {
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(12)
+            }
+
             // Tem / con dấu kiểm định ở góc đối diện
             if let sImg = stickerImage {
                 VStack {

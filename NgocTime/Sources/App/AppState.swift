@@ -4,7 +4,7 @@ import UIKit
 import CoreLocation
 import Combine
 
-/// Trạng thái trung tâm của ứng dụng NgọcTime v2.0, quản lý cấu hình, thời tiết, la bàn, bản đồ và album bền vững.
+/// Trạng thái trung tâm của NgọcTime v2.4 (đã tách đồng hồ live sang ClockTicker để tránh làm nháy Album/Sheets).
 @MainActor
 final class AppState: ObservableObject {
     @Published var config: WatermarkConfig {
@@ -13,7 +13,6 @@ final class AppState: ObservableObject {
     @Published var captureSettings: CaptureSettings {
         didSet { persistCaptureSettings() }
     }
-    @Published var now: Date = Date()
     @Published var mapSnapshot: UIImage?
     @Published var currentWeather: WeatherInfo?
     @Published var albumRecords: [AlbumMediaRecord] = []
@@ -23,7 +22,6 @@ final class AppState: ObservableObject {
 
     private let configKey = "ngoctime.watermark.config.v1"
     private let settingsKey = "ngoctime.capture.settings.v1"
-    private var clockTimer: Timer?
     private var cachedLogoDataHash: Int?
     private var cachedLogoImage: UIImage?
 
@@ -43,20 +41,6 @@ final class AppState: ObservableObject {
         }
 
         self.albumRecords = MediaStorageService.loadRecords()
-        startClock()
-    }
-
-    deinit {
-        clockTimer?.invalidate()
-    }
-
-    private func startClock() {
-        clockTimer?.invalidate()
-        clockTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.now = Date()
-            }
-        }
     }
 
     private func persistConfig() {
@@ -72,7 +56,15 @@ final class AppState: ObservableObject {
     }
 
     var customLogoImage: UIImage? {
-        if let data = config.customLogoData {
+        switch config.logoMode {
+        case .off:
+            return nil
+        case .builtIn:
+            return UIImage(named: "BrandLogo")
+        case .custom:
+            guard let data = config.customLogoData else {
+                return UIImage(named: "BrandLogo")
+            }
             let hash = data.hashValue
             if hash != cachedLogoDataHash {
                 cachedLogoDataHash = hash
@@ -80,13 +72,34 @@ final class AppState: ObservableObject {
             }
             return cachedLogoImage
         }
-        cachedLogoDataHash = nil
-        cachedLogoImage = nil
-        return config.useBuiltInBrandLogo ? UIImage(named: "BrandLogo") : nil
     }
 
-    /// Tạo dữ liệu StampData tại thời điểm hiện tại dựa theo GPS/thời tiết/la bàn thật hoặc chỉnh tay.
-    func makeCurrentStampData(locationManager: LocationManager, at overrideDate: Date? = nil) -> StampData {
+    /// Xử lý ảnh logo tải lên: thu nhỏ tối đa 512px và LƯU DẠNG PNG để giữ nguyên 100% nền trong suốt.
+    func setCustomLogo(from rawData: Data) -> Bool {
+        guard let original = UIImage(data: rawData) else { return false }
+        let up = WatermarkRenderer.normalizedUpImage(original)
+        let maxSide: CGFloat = 512
+        let resized: UIImage
+        if max(up.size.width, up.size.height) > maxSide {
+            let ratio = maxSide / max(up.size.width, up.size.height)
+            let newSize = CGSize(width: up.size.width * ratio, height: up.size.height * ratio)
+            let fmt = UIGraphicsImageRendererFormat()
+            fmt.scale = 1.0
+            fmt.opaque = false
+            resized = UIGraphicsImageRenderer(size: newSize, format: fmt).image { _ in
+                up.draw(in: CGRect(origin: .zero, size: newSize))
+            }
+        } else {
+            resized = up
+        }
+        guard let png = resized.pngData() else { return false }
+        config.customLogoData = png
+        config.logoMode = .custom
+        return true
+    }
+
+    /// Tạo dữ liệu StampData tại thời điểm `now` dựa theo GPS/thời tiết/la bàn thật hoặc chỉnh tay.
+    func makeCurrentStampData(locationManager: LocationManager, now: Date = Date(), at overrideDate: Date? = nil) -> StampData {
         let effectiveDate = overrideDate ?? config.effectiveDate(now: now)
 
         let address: String
@@ -244,7 +257,7 @@ final class AppState: ObservableObject {
 
     var latestThumbnail: UIImage? {
         guard let first = albumRecords.first else { return nil }
-        return MediaStorageService.loadImage(for: first.thumbnailFilename)
+        return MediaStorageService.loadThumbnail(for: first.thumbnailFilename)
     }
 
     func resetAllSettings() {

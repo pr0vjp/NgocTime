@@ -144,7 +144,7 @@ struct MediaPreviewSheet: View {
         } label: {
             GeometryReader { geo in
                 ZStack(alignment: .bottomTrailing) {
-                    if let thumb = MediaStorageService.loadImage(for: record.thumbnailFilename) {
+                    if let thumb = MediaStorageService.loadThumbnail(for: record.thumbnailFilename) {
                         Image(uiImage: thumb)
                             .resizable()
                             .aspectRatio(contentMode: .fill)

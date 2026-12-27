@@ -57,9 +57,9 @@ struct SettingsSheet: View {
                             )
 
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("NgọcTime • Phiên bản 2.3.1")
+                            Text("NgọcTime • Phiên bản 2.4.0")
                                 .font(.subheadline.weight(.bold))
-                            Text("Đóng dấu ảnh thông minh • Gọn & Dễ dùng")
+                            Text("14 mẫu dấu • Timemark Chuẩn Gốc • Album 120Hz")
                                 .font(.caption)
                                 .foregroundColor(Color(hex: "#00C2A8"))
                         }

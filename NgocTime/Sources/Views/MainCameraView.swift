@@ -6,6 +6,7 @@ struct MainCameraView: View {
     @EnvironmentObject private var locationManager: LocationManager
     @StateObject private var cameraService = CameraService()
     @StateObject private var orientationManager = DeviceOrientationManager()
+    @StateObject private var clockTicker = ClockTicker()
 
     private var effectiveOrientation: DeviceCaptureOrientation {
         appState.captureSettings.autoRotateWatermark ? orientationManager.orientation : .portrait
@@ -83,10 +84,12 @@ struct MainCameraView: View {
             locationManager.requestAndStart()
             cameraService.checkPermissionsAndConfigure()
             orientationManager.start()
+            clockTicker.start()
             appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)
         }
         .onDisappear {
             cancelCountdown()
+            clockTicker.stop()
             orientationManager.stop()
             cameraService.stopSession()
         }
@@ -311,7 +314,7 @@ struct MainCameraView: View {
 
                     // Watermark NgọcTime live (tự xoay theo cảm biến máy dọc/ngang)
                     if maxW > 10 && maxH > 10 {
-                        let stampData = appState.makeCurrentStampData(locationManager: locationManager)
+                        let stampData = appState.makeCurrentStampData(locationManager: locationManager, now: clockTicker.now)
                         WatermarkOverlayView(
                             data: stampData,
                             config: appState.config,
@@ -674,7 +677,7 @@ struct MainCameraView: View {
                         VStack(spacing: 3) {
                             Image(systemName: "square.grid.2x2.fill")
                                 .font(.system(size: 19))
-                            Text("Mẫu (10)")
+                            Text("Mẫu (14)")
                                 .font(.system(size: 10, weight: .semibold))
                         }
                         .foregroundColor(.white)

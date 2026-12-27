@@ -18,14 +18,18 @@ enum WatermarkCategory: String, CaseIterable, Codable, Identifiable {
         case .construction: return "Công trường"
         case .delivery: return "Giao hàng"
         case .mapGps: return "Bản đồ / GPS"
-        case .travel: return "Du lịch"
+        case .travel: return "Riêng biệt / Đẹp"
         }
     }
 }
 
-/// 10 mẫu giao diện đóng dấu chuyên nghiệp giống Timemark bản full.
+/// 14 mẫu giao diện đóng dấu chuyên nghiệp (gồm Timemark Chuẩn Gốc & các mẫu thiết kế riêng biệt).
 enum WatermarkTemplate: String, CaseIterable, Codable, Identifiable {
+    case timemarkOriginal
     case timemarkClassic
+    case corporateBlue
+    case leicaFrame
+    case glassPill
     case attendancePro
     case fieldReport
     case inspectionGrid
@@ -40,22 +44,26 @@ enum WatermarkTemplate: String, CaseIterable, Codable, Identifiable {
 
     var category: WatermarkCategory {
         switch self {
-        case .timemarkClassic: return .attendance
-        case .attendancePro: return .attendance
-        case .fieldReport: return .construction
-        case .inspectionGrid: return .construction
-        case .deliveryCheck: return .delivery
-        case .logisticsBadge: return .delivery
-        case .mapCard: return .mapGps
-        case .compassRadar: return .mapGps
-        case .travelPostcard: return .travel
-        case .minimal: return .travel
+        case .timemarkOriginal, .timemarkClassic, .corporateBlue, .attendancePro:
+            return .attendance
+        case .fieldReport, .inspectionGrid:
+            return .construction
+        case .deliveryCheck, .logisticsBadge:
+            return .delivery
+        case .mapCard, .compassRadar:
+            return .mapGps
+        case .leicaFrame, .glassPill, .travelPostcard, .minimal:
+            return .travel
         }
     }
 
     var displayName: String {
         switch self {
-        case .timemarkClassic: return "Timemark Cổ điển"
+        case .timemarkOriginal: return "Timemark Chuẩn Gốc"
+        case .timemarkClassic: return "Timemark Khung Mờ"
+        case .corporateBlue: return "Thẻ Chấm Công Xanh"
+        case .leicaFrame: return "Khung Leica Studio"
+        case .glassPill: return "Kính Mờ iOS"
         case .attendancePro: return "Chấm công Ca làm"
         case .fieldReport: return "Báo cáo Công trường"
         case .inspectionGrid: return "Bảng Nghiệm thu"
@@ -70,32 +78,44 @@ enum WatermarkTemplate: String, CaseIterable, Codable, Identifiable {
 
     var shortDescription: String {
         switch self {
+        case .timemarkOriginal:
+            return "Giống hệt Timemark gốc: giờ lớn | vạch vàng | ngày & thứ 2 dòng, địa chỉ thoáng sắc nét"
         case .timemarkClassic:
-            return "Thanh màu nhấn bên trái, giờ lớn, thời tiết, la bàn & bản đồ mini"
+            return "Thanh màu nhấn bên trái, giờ lớn, khung mờ tự co gọn vừa khít chữ"
+        case .corporateBlue:
+            return "Thẻ chấm công công ty xanh dương – trắng chữ đen cực dễ đọc khi làm báo cáo"
+        case .leicaFrame:
+            return "Phong cách máy ảnh Leica sang trọng với chấm đỏ, logo & thông số gọn gàng"
+        case .glassPill:
+            return "Thẻ kính mờ bo tròn hiện đại kiểu iOS với viền sáng tinh tế"
         case .attendancePro:
-            return "Nhãn ca làm (VÀO CA/TAN CA), giờ siêu lớn, tên nhân viên & GPS"
+            return "Nhãn ca làm (VÀO CA/TAN CA), giờ lớn, tên nhân viên & bản đồ mini"
         case .fieldReport:
-            return "Khung tiêu đề dự án, đầy đủ thông tin hiện trường & thời tiết"
+            return "Khung tiêu đề dự án, đầy đủ thông tin hiện trường & mã kiểm chứng"
         case .inspectionGrid:
             return "Bảng kẻ ô 2 cột chuyên nghiệp cho kỹ sư & giám sát công trình"
         case .deliveryCheck:
             return "Huy hiệu xác thực nổi bật, giờ & mã kiểm chứng đơn hàng"
         case .logisticsBadge:
-            return "Khung viền sắc nét tối ưu cho shipper, bàn giao & chụp kiện hàng"
+            return "Khung viền sắc nét tối ưu cho giao vận, bàn giao & chụp kiện hàng"
         case .mapCard:
-            return "Bản đồ vuông nổi bật bên trái kèm bảng thông tin đầy đủ"
+            return "Bản đồ vuông nổi bật bên trái kèm bảng thông tin tự co gọn"
         case .compassRadar:
             return "Vòng tròn la bàn vector trực quan, góc hướng Bắc, tọa độ & thời tiết"
         case .travelPostcard:
             return "Phong cách tạp chí du lịch thanh lịch kèm nhiệt độ & địa danh"
         case .minimal:
-            return "Chữ nổi trực tiếp với bóng sắc nét, gọn nhẹ"
+            return "Chữ nổi trực tiếp với bóng sắc nét, siêu gọn nhẹ"
         }
     }
 
     var iconName: String {
         switch self {
+        case .timemarkOriginal: return "checkmark.seal.fill"
         case .timemarkClassic: return "clock.badge.checkmark.fill"
+        case .corporateBlue: return "person.text.rectangle.fill"
+        case .leicaFrame: return "camera.aperture"
+        case .glassPill: return "sparkles.rectangle.stack.fill"
         case .attendancePro: return "person.crop.rectangle.badge.plus"
         case .fieldReport: return "building.2.crop.circle.fill"
         case .inspectionGrid: return "tablecells.fill"

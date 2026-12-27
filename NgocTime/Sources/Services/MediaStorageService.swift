@@ -5,6 +5,11 @@ import UIKit
 enum MediaStorageService {
     private static let folderName = "NgocTimeAlbum"
     private static let indexFilename = "index.json"
+    private static let thumbnailCache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 120
+        return c
+    }()
 
     static var albumDirectory: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -112,7 +117,21 @@ enum MediaStorageService {
         UIImage(contentsOfFile: fileURL(for: filename).path)
     }
 
+    /// Tải thumbnail có bộ đệm RAM (NSCache) giúp lưới Album cuộn mượt, không nhấp nháy.
+    static func loadThumbnail(for filename: String) -> UIImage? {
+        let key = filename as NSString
+        if let cached = thumbnailCache.object(forKey: key) {
+            return cached
+        }
+        guard let img = UIImage(contentsOfFile: fileURL(for: filename).path) else {
+            return nil
+        }
+        thumbnailCache.setObject(img, forKey: key)
+        return img
+    }
+
     static func deleteRecord(_ record: AlbumMediaRecord) {
+        thumbnailCache.removeObject(forKey: record.thumbnailFilename as NSString)
         try? FileManager.default.removeItem(at: fileURL(for: record.filename))
         try? FileManager.default.removeItem(at: fileURL(for: record.thumbnailFilename))
     }

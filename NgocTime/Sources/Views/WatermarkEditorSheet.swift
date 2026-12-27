@@ -74,10 +74,10 @@ struct WatermarkEditorSheet: View {
             .onChange(of: selectedLogoItem) { item in
                 guard let item = item else { return }
                 Task {
-                    if let data = try? await item.loadTransferable(type: Data.self),
-                       let uiImg = UIImage(data: data),
-                       let jpeg = uiImg.jpegData(compressionQuality: 0.8) {
-                        appState.config.customLogoData = jpeg
+                    if let data = try? await item.loadTransferable(type: Data.self) {
+                        if appState.setCustomLogo(from: data) {
+                            appState.showToast("Đã cập nhật Logo PNG giữ nguyên nền")
+                        }
                     }
                 }
             }
@@ -284,33 +284,84 @@ struct WatermarkEditorSheet: View {
             Toggle("Hiển thị Thời tiết", isOn: $appState.config.showWeather)
         }
 
-        Section("Logo trên dấu") {
-            Toggle("Hiển thị Logo NgọcTime mặc định", isOn: $appState.config.useBuiltInBrandLogo)
-                .tint(Color(hex: appState.config.accentHex))
-
-            HStack {
-                let hasCustomLogo = appState.config.customLogoData != nil
-                PhotosPicker(selection: $selectedLogoItem, matching: .images) {
-                    Label(hasCustomLogo ? "Đổi Logo riêng" : "Chọn Logo riêng từ ảnh", systemImage: "photo.circle")
+        Section("Logo trên ảnh & dấu") {
+            Picker("Nguồn Logo", selection: $appState.config.logoMode) {
+                ForEach(LogoMode.allCases) { mode in
+                    Text(mode.displayName).tag(mode)
                 }
-                Spacer()
-                if let logoData = appState.config.customLogoData, let logo = UIImage(data: logoData) {
-                    Image(uiImage: logo)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(width: 28, height: 28)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                    Button(role: .destructive) {
-                        appState.config.customLogoData = nil
-                    } label: {
-                        Image(systemName: "trash")
+            }
+            .pickerStyle(.segmented)
+
+            if appState.config.logoMode != .off {
+                HStack(spacing: 14) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color(white: 0.14))
+                            .frame(width: 64, height: 64)
+                        if let logoImg = appState.customLogoImage {
+                            Image(uiImage: logoImg)
+                                .resizable()
+                                .aspectRatio(contentMode: appState.config.logoShape == .original ? .fit : .fill)
+                                .frame(width: 56, height: 56)
+                                .clipShape(RoundedRectangle(cornerRadius: appState.config.logoShape == .circle ? 28 : (appState.config.logoShape == .rounded ? 11 : 0)))
+                        }
                     }
-                } else if appState.config.useBuiltInBrandLogo {
-                    Image("BrandLogo")
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(width: 28, height: 28)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        let accentHex = appState.config.accentHex
+                        PhotosPicker(selection: $selectedLogoItem, matching: .images) {
+                            Label(appState.config.customLogoData == nil ? "Nhập Logo từ Thư viện" : "Đổi ảnh Logo khác", systemImage: "photo.badge.plus")
+                                .font(.caption.weight(.bold))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Color(hex: accentHex))
+                                .foregroundColor(.black)
+                                .clipShape(Capsule())
+                        }
+                        Text("Hỗ trợ PNG nền trong suốt, tự tối ưu độ nét.")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    if appState.config.customLogoData != nil {
+                        Button(role: .destructive) {
+                            appState.config.customLogoData = nil
+                            if appState.config.logoMode == .custom {
+                                appState.config.logoMode = .builtIn
+                            }
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+
+                Picker("Hình dạng", selection: $appState.config.logoShape) {
+                    ForEach(LogoShape.allCases) { shape in
+                        Text(shape.displayName).tag(shape)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                Picker("Vị trí Logo", selection: $appState.config.logoPlacement) {
+                    ForEach(LogoPlacement.allCases) { place in
+                        Text(place.displayName).tag(place)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Kích thước Logo")
+                        Spacer()
+                        Text("\(Int(appState.config.logoScale * 100))%")
+                            .font(.caption.monospacedDigit())
+                            .foregroundColor(.secondary)
+                    }
+                    Slider(value: $appState.config.logoScale, in: 0.7...1.6, step: 0.05)
+                        .tint(Color(hex: appState.config.accentHex))
                 }
             }
         }
