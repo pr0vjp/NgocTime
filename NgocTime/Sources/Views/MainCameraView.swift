@@ -12,6 +12,10 @@ struct MainCameraView: View {
         appState.captureSettings.autoRotateWatermark ? orientationManager.orientation : .portrait
     }
 
+    private var isAnySheetPresented: Bool {
+        showTemplatePicker || showEditorSheet || showQuickMapPicker || showPhotoImport || showMediaPreview || showSettings
+    }
+
     @State private var showTemplatePicker = false
     @State private var showEditorSheet = false
     @State private var showQuickMapPicker = false
@@ -81,6 +85,8 @@ struct MainCameraView: View {
             }
         }
         .onAppear {
+            locationManager.setHeadingNeeded(appState.config.showCompass || appState.config.template == .compassRadar)
+            locationManager.setPaused(false)
             locationManager.requestAndStart()
             cameraService.checkPermissionsAndConfigure()
             orientationManager.start()
@@ -91,7 +97,28 @@ struct MainCameraView: View {
             cancelCountdown()
             clockTicker.stop()
             orientationManager.stop()
+            locationManager.setPaused(true)
             cameraService.stopSession()
+        }
+        .onChange(of: isAnySheetPresented) { presented in
+            // Tạm dừng đồng hồ, cảm biến xoay & GPS/la bàn khi đang mở Sheet (Sửa dấu / Chọn Logo / Album...)
+            // để màn hình phụ và PhotosPicker hoàn toàn tĩnh, không bao giờ bị nháy!
+            if presented {
+                clockTicker.stop()
+                orientationManager.stop()
+                locationManager.setPaused(true)
+            } else {
+                locationManager.setHeadingNeeded(appState.config.showCompass || appState.config.template == .compassRadar)
+                locationManager.setPaused(false)
+                orientationManager.start()
+                clockTicker.start()
+            }
+        }
+        .onChange(of: appState.config.showCompass) { _ in
+            locationManager.setHeadingNeeded(appState.config.showCompass || appState.config.template == .compassRadar)
+        }
+        .onChange(of: appState.config.template) { _ in
+            locationManager.setHeadingNeeded(appState.config.showCompass || appState.config.template == .compassRadar)
         }
         .onChange(of: locationManager.currentLocation) { _ in
             appState.refreshMiniMapAndWeatherIfNeeded(locationManager: locationManager)

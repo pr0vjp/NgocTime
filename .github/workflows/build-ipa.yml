@@ -133,19 +133,13 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.4.0-${{ github.run_number }}
-          name: NgọcTime v2.4.0 — Timemark Original, Pro Logo & Smooth Album (Build #${{ github.run_number }})
+          tag_name: v2.4.1-${{ github.run_number }}
+          name: NgọcTime v2.4.1 — Zero-Flicker Logo Picker & Sheets (Build #${{ github.run_number }})
           body: |
-            File `NgocTime.ipa` v2.4.0 (ARM64 cho iOS 16.0–27.3+, Xcode 16 / SDK 18.5, đã ký ad-hoc chuẩn `LC_CODE_SIGNATURE`).
+            File `NgocTime.ipa` v2.4.1 (ARM64 cho iOS 16.0–27.3+, Xcode 16 / SDK 18.5, đã ký ad-hoc chuẩn `LC_CODE_SIGNATURE`).
 
-            **Nâng cấp lớn v2.4.0:**
-            - **Sửa triệt để lỗi nháy liên tục trong Album**: Tách đồng hồ live `ClockTicker` ra khỏi `AppState` và thêm bộ đệm RAM `NSCache` cho ảnh thumbnail — cuộn Album mượt mà không còn nhấp nháy.
-            - **Nhập Logo chuyên nghiệp**: Giữ nguyên **PNG nền trong suốt**, xem trước lớn `64×64`, chọn nguồn (`Tắt / NgọcTime / Logo riêng`), chọn hình dạng (`Nguyên bản / Bo góc / Hình tròn`), chọn vị trí (`Trong khung dấu / Góc riêng trên ảnh`) và chỉnh kích thước Logo.
-            - **Thêm 4 mẫu dấu mới (tổng 14 mẫu)**:
-              1. **Timemark Chuẩn Gốc** (giờ lớn | vạch vàng | ngày & thứ 2 dòng, địa chỉ thoáng sắc nét, tự co khít 100%)
-              2. **Thẻ Chấm Công Xanh** (nền trắng sáng chữ đen + đầu xanh dương cực rõ khi báo cáo)
-              3. **Khung Leica Studio** (chấm đỏ Leica sang trọng kèm logo & thông số)
-              4. **Kính Mờ iOS** (bo tròn lớn, viền kính mỏng hiện đại)
+            **Sửa lỗi v2.4.1:**
+            - Dừng hoàn toàn hiện tượng nháy khi mở **Chọn Logo (`PhotosPicker`)**, **Sửa dấu**, **Chọn mẫu** và **Album**: lọc nhiễu GPS/La bàn trong `LocationManager` và tự động tạm dừng đồng hồ + cảm biến xoay + GPS/La bàn khi đang mở bất kỳ màn hình phụ nào.
           files: build/NgocTime.ipa
           draft: false
           prerelease: false

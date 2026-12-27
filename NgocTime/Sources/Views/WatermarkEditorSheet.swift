@@ -25,6 +25,7 @@ struct WatermarkEditorSheet: View {
     @State private var newPresetLabel: String = ""
     @State private var showSavePresetAlert = false
     @State private var showAdvancedOptions = false
+    @State private var previewSnapshotDate: Date = Date()
 
     private let weatherPresets = ["Trời nắng", "Ít mây", "Nhiều mây", "Sương mù", "Mưa phùn", "Có mưa", "Mưa giông"]
     private let shiftPresets = ["VÀO CA", "TAN CA", "TĂNG CA", "KIỂM TRA"]
@@ -66,7 +67,9 @@ struct WatermarkEditorSheet: View {
                 }
             }
             .onAppear {
-                let effective = appState.config.effectiveDate(now: Date())
+                let now = Date()
+                previewSnapshotDate = now
+                let effective = appState.config.effectiveDate(now: now)
                 manualDateDraft = effective
                 manualSecondDraft = Calendar.current.component(.second, from: effective)
                 syncCoordFields()
@@ -115,7 +118,7 @@ struct WatermarkEditorSheet: View {
     // MARK: - Live Preview
 
     private var livePreviewBanner: some View {
-        let sample = appState.makeCurrentStampData(locationManager: locationManager)
+        let sample = appState.makeCurrentStampData(locationManager: locationManager, now: previewSnapshotDate)
         let cardImg = WatermarkRenderer.renderWatermarkCard(
             data: sample,
             config: appState.config,
