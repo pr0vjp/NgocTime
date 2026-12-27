@@ -130,7 +130,7 @@ struct WatermarkEditorSheet: View {
             Image(uiImage: cardImg)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .frame(maxHeight: 132)
+                .frame(maxWidth: cardImg.size.width, maxHeight: 132)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
         }

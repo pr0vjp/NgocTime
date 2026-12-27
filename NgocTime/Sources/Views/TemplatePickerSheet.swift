@@ -46,6 +46,7 @@ struct TemplatePickerSheet: View {
                             Image(uiImage: previewCard)
                                 .resizable()
                                 .aspectRatio(contentMode: .fit)
+                                .frame(maxWidth: previewCard.size.width)
                                 .padding(14)
 
                             if let sImg = previewSticker {

@@ -57,7 +57,7 @@ struct SettingsSheet: View {
                             )
 
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("NgọcTime • Phiên bản 2.3.0")
+                            Text("NgọcTime • Phiên bản 2.3.1")
                                 .font(.subheadline.weight(.bold))
                             Text("Đóng dấu ảnh thông minh • Gọn & Dễ dùng")
                                 .font(.caption)

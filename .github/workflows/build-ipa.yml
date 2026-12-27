@@ -133,15 +133,14 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.3.0-${{ github.run_number }}
-          name: NgọcTime v2.3.0 — Smart Photo Stamping UX (Build #${{ github.run_number }})
+          tag_name: v2.3.1-${{ github.run_number }}
+          name: NgọcTime v2.3.1 — Auto-Fit Compact Watermark Box (Build #${{ github.run_number }})
           body: |
-            File `NgocTime.ipa` v2.3.0 (ARM64 cho iOS 16.0–27.3+, Xcode 16 / SDK 18.5, đã ký ad-hoc chuẩn `LC_CODE_SIGNATURE`).
+            File `NgocTime.ipa` v2.3.1 (ARM64 cho iOS 16.0–27.3+, Xcode 16 / SDK 18.5, đã ký ad-hoc chuẩn `LC_CODE_SIGNATURE`).
 
-            **Cải tiến v2.3.0 (Thông minh & Gọn gàng hơn):**
-            - **Đóng dấu ảnh có sẵn thông minh**: Chọn 1 hoặc tối đa 20 ảnh cùng lúc, tự đọc EXIF ngày giờ & GPS gốc 1 chạm, chỉnh độc lập không ảnh hưởng Camera chính, sửa nhanh Ngày giờ • Địa chỉ/Bản đồ • Ghi chú • Mẫu & 4 góc ngay dưới ảnh.
-            - **Bảng Sửa dấu 3 tab có Live Preview**: Tách rõ *Cơ bản* / *Hiển thị* / *Bố cục*, có nút 1 chạm **Chế độ gọn đẹp (Khuyên dùng)**, thu gọn các mục ít dùng vào *Tùy chọn nâng cao*.
-            - **Camera chính tinh gọn**: Chỉ giữ 3 nút tắt thực dụng nhất (*Ghi chú*, *Chọn bản đồ*, *Giờ & Dấu*).
+            **Cải tiến v2.3.1:**
+            - Khung dấu tự động **co gọn chiều rộng vừa khít nội dung chữ** (loại bỏ hoàn toàn khoảng đen thừa phía bên phải khi tắt bớt địa chỉ/bản đồ/ghi chú).
+            - Cập nhật đồng bộ cho Live Camera Preview, Live Preview trong bảng Sửa dấu, Ảnh chụp, Ảnh Import và Video xuất.
           files: build/NgocTime.ipa
           draft: false
           prerelease: false

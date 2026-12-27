@@ -68,7 +68,7 @@ struct WatermarkOverlayView: View {
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
-                        .frame(width: cardWidth)
+                        .frame(width: cardImage.size.width, height: cardImage.size.height)
                         .contentShape(Rectangle())
                         .onTapGesture {
                             onTap?()

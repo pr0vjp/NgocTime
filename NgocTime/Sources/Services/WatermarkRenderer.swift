@@ -239,8 +239,18 @@ enum WatermarkRenderer {
         let mapSide: CGFloat = (config.showMiniMap && data.hasValidLocation) ? 74 * s : 0
         let mapGap: CGFloat = mapSide > 0 ? 10 * s : 0
 
+        let logoSize: CGFloat = (data.customLogo != nil) ? 28 * s : 0
+        let rightExtra: CGFloat
+        if mapSide > 0 {
+            rightExtra = mapGap + mapSide
+        } else if logoSize > 0 {
+            rightExtra = 10 * s + logoSize
+        } else {
+            rightExtra = 0
+        }
+
         let textLeft = pad + barW + 10 * s
-        let textRight = width - pad - (mapSide > 0 ? (mapSide + mapGap) : 0)
+        let textRight = width - pad - rightExtra
         let textWidth = max(100, textRight - textLeft)
 
         let lines = buildMetadataLines(data: data, config: config)
@@ -253,42 +263,50 @@ enum WatermarkRenderer {
         let badgeFont = UIFont.systemFont(ofSize: 10.2 * s, weight: .bold)
 
         var y: CGFloat = pad
+        var usedTextW: CGFloat = 0
         var timeRect = CGRect.zero
         if !timeStr.isEmpty {
-            let h = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1).height
-            timeRect = CGRect(x: textLeft, y: y, width: textWidth, height: h)
-            y += h + 2 * s
+            let sz = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1)
+            usedTextW = max(usedTextW, sz.width)
+            timeRect = CGRect(x: textLeft, y: y, width: textWidth, height: sz.height)
+            y += sz.height + 2 * s
         }
         var dateRect = CGRect.zero
         if !dateStr.isEmpty {
-            let h = measureText(dateStr, font: dateFont, width: textWidth, maxLines: 1).height
-            dateRect = CGRect(x: textLeft, y: y, width: textWidth, height: h)
-            y += h + 6 * s
+            let sz = measureText(dateStr, font: dateFont, width: textWidth, maxLines: 1)
+            usedTextW = max(usedTextW, sz.width)
+            dateRect = CGRect(x: textLeft, y: y, width: textWidth, height: sz.height)
+            y += sz.height + 6 * s
         }
 
         var metaRects: [(String, CGRect, UIColor)] = []
         for item in lines {
-            let h = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3).height
-            metaRects.append((item.text, CGRect(x: textLeft, y: y, width: textWidth, height: h), item.color))
-            y += h + 2.8 * s
+            let sz = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3)
+            usedTextW = max(usedTextW, sz.width)
+            metaRects.append((item.text, CGRect(x: textLeft, y: y, width: textWidth, height: sz.height), item.color))
+            y += sz.height + 2.8 * s
         }
 
         var badgeRect = CGRect.zero
         let badgeText = config.customBadgeText.isEmpty ? "NgọcTime • Đã xác thực" : config.customBadgeText
         if config.showVerifiedBadge {
             let measured = measureText(badgeText, font: badgeFont, width: textWidth, maxLines: 1)
+            let pillW = min(textWidth, measured.width + 16 * s)
+            usedTextW = max(usedTextW, pillW)
             let h = measured.height + 6 * s
             y += 3 * s
-            badgeRect = CGRect(x: textLeft, y: y, width: min(textWidth, measured.width + 16 * s), height: h)
+            badgeRect = CGRect(x: textLeft, y: y, width: pillW, height: h)
             y += h
         }
 
-        let logoSize: CGFloat = (data.customLogo != nil) ? 28 * s : 0
-        let rightH = mapSide + (logoSize > 0 ? logoSize + 8 * s : 0)
+        // Bỏ khoảng thừa phía sau chữ bằng cách co chiều rộng khung vừa khít nội dung thực tế
+        let fittedTextW = max(60 * s, min(textWidth, usedTextW + 2 * s))
+        let finalWidth = min(width, ceil(textLeft + fittedTextW + rightExtra + pad + 2 * s))
+        let rightH = mapSide + (logoSize > 0 ? logoSize + (mapSide > 0 ? 8 * s : 0) : 0)
         let totalHeight = max(y + pad, rightH + pad * 2)
 
-        return drawCard(size: CGSize(width: width, height: totalHeight), renderScale: renderScale) { cg in
-            let cardRect = CGRect(x: 0, y: 0, width: width, height: totalHeight)
+        return drawCard(size: CGSize(width: finalWidth, height: totalHeight), renderScale: renderScale) { cg in
+            let cardRect = CGRect(x: 0, y: 0, width: finalWidth, height: totalHeight)
             if config.backgroundOpacity > 0.02 {
                 let bgPath = UIBezierPath(roundedRect: cardRect, cornerRadius: 12 * s)
                 UIColor.black.withAlphaComponent(CGFloat(config.backgroundOpacity)).setFill()
@@ -318,11 +336,11 @@ enum WatermarkRenderer {
 
             var rightY = pad
             if let logo = data.customLogo {
-                drawRoundedImage(logo, in: CGRect(x: width - pad - logoSize, y: rightY, width: logoSize, height: logoSize), radius: 6 * s, cg: cg)
+                drawRoundedImage(logo, in: CGRect(x: finalWidth - pad - logoSize, y: rightY, width: logoSize, height: logoSize), radius: 6 * s, cg: cg)
                 rightY += logoSize + 8 * s
             }
             if mapSide > 0 {
-                let mapRect = CGRect(x: width - pad - mapSide, y: max(rightY, totalHeight - pad - mapSide), width: mapSide, height: mapSide)
+                let mapRect = CGRect(x: finalWidth - pad - mapSide, y: max(rightY, totalHeight - pad - mapSide), width: mapSide, height: mapSide)
                 drawMiniMapBox(data.mapSnapshot, in: mapRect, radius: 8 * s, accent: accent, s: s, cg: cg)
             }
         }
@@ -353,25 +371,33 @@ enum WatermarkRenderer {
         let metaFont = UIFont.systemFont(ofSize: 11.4 * s, weight: .medium)
 
         var y = topBannerH + 10 * s
-        let timeH = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1).height
-        let timeRect = CGRect(x: pad, y: y, width: textWidth, height: timeH)
-        y += timeH + 2 * s
+        var usedTextW: CGFloat = 0
+        let timeSz = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1)
+        usedTextW = max(usedTextW, timeSz.width)
+        let timeRect = CGRect(x: pad, y: y, width: textWidth, height: timeSz.height)
+        y += timeSz.height + 2 * s
 
-        let dateH = measureText(dateStr, font: dateFont, width: textWidth, maxLines: 1).height
-        let dateRect = CGRect(x: pad, y: y, width: textWidth, height: dateH)
-        y += dateH + 6 * s
+        let dateSz = measureText(dateStr, font: dateFont, width: textWidth, maxLines: 1)
+        usedTextW = max(usedTextW, dateSz.width)
+        let dateRect = CGRect(x: pad, y: y, width: textWidth, height: dateSz.height)
+        y += dateSz.height + 6 * s
 
         var metaRects: [(String, CGRect, UIColor)] = []
         for item in buildMetadataLines(data: data, config: config) {
-            let h = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3).height
-            metaRects.append((item.text, CGRect(x: pad, y: y, width: textWidth, height: h), item.color))
-            y += h + 2.8 * s
+            let sz = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3)
+            usedTextW = max(usedTextW, sz.width)
+            metaRects.append((item.text, CGRect(x: pad, y: y, width: textWidth, height: sz.height), item.color))
+            y += sz.height + 2.8 * s
         }
 
+        let bannerLeft = config.projectName.isEmpty ? "CHẤM CÔNG • \(shiftText)" : "\(config.projectName.uppercased()) • \(shiftText)"
+        let bannerMinW = measureText(bannerLeft, font: UIFont.systemFont(ofSize: 12 * s, weight: .black), width: width, maxLines: 1).width + 86 * s
+        let rightExtra: CGFloat = mapSide > 0 ? mapSide + 10 * s : 0
+        let finalWidth = min(width, max(bannerMinW + pad * 2, ceil(pad + usedTextW + rightExtra + pad + 4 * s)))
         let totalHeight = max(y + pad, topBannerH + mapSide + pad * 2)
 
-        return drawCard(size: CGSize(width: width, height: totalHeight), renderScale: renderScale) { cg in
-            let cardRect = CGRect(x: 0, y: 0, width: width, height: totalHeight)
+        return drawCard(size: CGSize(width: finalWidth, height: totalHeight), renderScale: renderScale) { cg in
+            let cardRect = CGRect(x: 0, y: 0, width: finalWidth, height: totalHeight)
             let bgPath = UIBezierPath(roundedRect: cardRect, cornerRadius: 12 * s)
             UIColor(red: 0.06, green: 0.10, blue: 0.18, alpha: CGFloat(max(0.45, config.backgroundOpacity))).setFill()
             bgPath.fill()
@@ -379,12 +405,11 @@ enum WatermarkRenderer {
             cg.saveGState()
             bgPath.addClip()
             accent.setFill()
-            cg.fill(CGRect(x: 0, y: 0, width: width, height: topBannerH))
+            cg.fill(CGRect(x: 0, y: 0, width: finalWidth, height: topBannerH))
             cg.restoreGState()
 
-            let bannerLeft = config.projectName.isEmpty ? "CHẤM CÔNG • \(shiftText)" : "\(config.projectName.uppercased()) • \(shiftText)"
-            drawPlainText(bannerLeft, in: CGRect(x: pad, y: 7 * s, width: max(60, width - pad * 2 - 74 * s), height: 17 * s), font: UIFont.systemFont(ofSize: 12 * s, weight: .black), color: .black, maxLines: 1)
-            drawPlainText(data.verificationCode, in: CGRect(x: width - pad - 72 * s, y: 8 * s, width: 72 * s, height: 15 * s), font: UIFont.monospacedSystemFont(ofSize: 10 * s, weight: .bold), color: UIColor.black.withAlphaComponent(0.75), alignment: .right, maxLines: 1)
+            drawPlainText(bannerLeft, in: CGRect(x: pad, y: 7 * s, width: max(60, finalWidth - pad * 2 - 74 * s), height: 17 * s), font: UIFont.systemFont(ofSize: 12 * s, weight: .black), color: .black, maxLines: 1)
+            drawPlainText(data.verificationCode, in: CGRect(x: finalWidth - pad - 72 * s, y: 8 * s, width: 72 * s, height: 15 * s), font: UIFont.monospacedSystemFont(ofSize: 10 * s, weight: .bold), color: UIColor.black.withAlphaComponent(0.75), alignment: .right, maxLines: 1)
 
             drawShadowText(timeStr, in: timeRect, font: timeFont, color: .white, s: s, maxLines: 1)
             drawShadowText(dateStr, in: dateRect, font: dateFont, color: accent, s: s, maxLines: 1)
@@ -392,7 +417,7 @@ enum WatermarkRenderer {
                 drawShadowText(text, in: rect, font: metaFont, color: color, s: s, maxLines: 3)
             }
             if mapSide > 0 {
-                let mapRect = CGRect(x: width - pad - mapSide, y: topBannerH + 10 * s, width: mapSide, height: mapSide)
+                let mapRect = CGRect(x: finalWidth - pad - mapSide, y: topBannerH + 10 * s, width: mapSide, height: mapSide)
                 drawMiniMapBox(data.mapSnapshot, in: mapRect, radius: 8 * s, accent: accent, s: s, cg: cg)
             }
         }
@@ -592,44 +617,54 @@ enum WatermarkRenderer {
         let metaFont = UIFont.systemFont(ofSize: 11.2 * s, weight: .medium)
 
         var y = pad
+        var usedTextW: CGFloat = 0
         let badgeTitle = config.customBadgeText.isEmpty ? "CHECK-IN THÀNH CÔNG" : config.customBadgeText.uppercased()
         let pillW = min(textWidth, measureText(badgeTitle, font: pillFont, width: textWidth, maxLines: 1).width + 18 * s)
         let pillRect = CGRect(x: pad, y: y, width: pillW, height: 22 * s)
-        y += 28 * s
+        if config.showVerifiedBadge {
+            usedTextW = max(usedTextW, pillW)
+            y += 28 * s
+        }
 
         let timeStr = config.showTime ? DateFormatters.formattedTime(data.date, showSeconds: config.showSeconds, use24Hour: config.use24Hour) : ""
         var timeRect = CGRect.zero
         if !timeStr.isEmpty {
-            let h = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1).height
-            timeRect = CGRect(x: pad, y: y, width: textWidth, height: h)
-            y += h + 2 * s
+            let sz = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1)
+            usedTextW = max(usedTextW, sz.width)
+            timeRect = CGRect(x: pad, y: y, width: textWidth, height: sz.height)
+            y += sz.height + 2 * s
         }
 
         let dateStr = config.showDate ? DateFormatters.formattedDate(data.date, includeWeekday: config.showWeekday) : ""
         var dateRect = CGRect.zero
         if !dateStr.isEmpty {
-            let h = measureText(dateStr, font: dateFont, width: textWidth, maxLines: 1).height
-            dateRect = CGRect(x: pad, y: y, width: textWidth, height: h)
-            y += h + 5 * s
+            let sz = measureText(dateStr, font: dateFont, width: textWidth, maxLines: 1)
+            usedTextW = max(usedTextW, sz.width)
+            dateRect = CGRect(x: pad, y: y, width: textWidth, height: sz.height)
+            y += sz.height + 5 * s
         }
 
         var metaRects: [(String, CGRect, UIColor)] = []
         for item in buildMetadataLines(data: data, config: config) {
-            let h = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3).height
-            metaRects.append((item.text, CGRect(x: pad, y: y, width: textWidth, height: h), item.color))
-            y += h + 2.8 * s
+            let sz = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3)
+            usedTextW = max(usedTextW, sz.width)
+            metaRects.append((item.text, CGRect(x: pad, y: y, width: textWidth, height: sz.height), item.color))
+            y += sz.height + 2.8 * s
         }
 
         let codeText = "Mã xác thực: \(data.verificationCode)"
         let codeFont = UIFont.monospacedSystemFont(ofSize: 10.2 * s, weight: .semibold)
-        let codeH = measureText(codeText, font: codeFont, width: textWidth, maxLines: 1).height
-        let codeRect = CGRect(x: pad, y: y + 2 * s, width: textWidth, height: codeH)
-        y += codeH + 2 * s
+        let codeSz = measureText(codeText, font: codeFont, width: textWidth, maxLines: 1)
+        usedTextW = max(usedTextW, codeSz.width)
+        let codeRect = CGRect(x: pad, y: y + 2 * s, width: textWidth, height: codeSz.height)
+        y += codeSz.height + 2 * s
 
+        let rightExtra: CGFloat = mapSide > 0 ? mapSide + 10 * s : 0
+        let finalWidth = min(width, max(140 * s, ceil(pad + usedTextW + rightExtra + pad + 4 * s)))
         let totalHeight = max(y + pad, mapSide + pad * 2)
 
-        return drawCard(size: CGSize(width: width, height: totalHeight), renderScale: renderScale) { cg in
-            let cardRect = CGRect(x: 0, y: 0, width: width, height: totalHeight)
+        return drawCard(size: CGSize(width: finalWidth, height: totalHeight), renderScale: renderScale) { cg in
+            let cardRect = CGRect(x: 0, y: 0, width: finalWidth, height: totalHeight)
             let bgPath = UIBezierPath(roundedRect: cardRect, cornerRadius: 14 * s)
             UIColor(red: 0.05, green: 0.08, blue: 0.14, alpha: CGFloat(max(0.32, config.backgroundOpacity))).setFill()
             bgPath.fill()
@@ -650,7 +685,7 @@ enum WatermarkRenderer {
             drawShadowText(codeText, in: codeRect, font: codeFont, color: UIColor.white.withAlphaComponent(0.75), s: s, maxLines: 1)
 
             if mapSide > 0 {
-                let mapRect = CGRect(x: width - pad - mapSide, y: pad, width: mapSide, height: mapSide)
+                let mapRect = CGRect(x: finalWidth - pad - mapSide, y: pad, width: mapSide, height: mapSide)
                 drawMiniMapBox(data.mapSnapshot, in: mapRect, radius: 10 * s, accent: accent, s: s, cg: cg)
             }
         }
@@ -743,33 +778,38 @@ enum WatermarkRenderer {
         let metaFont = UIFont.systemFont(ofSize: 11 * s, weight: .medium)
 
         var y = pad
+        var usedTextW: CGFloat = 0
         let timeStr = config.showTime ? DateFormatters.formattedTime(data.date, showSeconds: config.showSeconds, use24Hour: config.use24Hour) : ""
         var timeRect = CGRect.zero
         if !timeStr.isEmpty {
-            let h = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1).height
-            timeRect = CGRect(x: textLeft, y: y, width: textWidth, height: h)
-            y += h + 2 * s
+            let sz = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1)
+            usedTextW = max(usedTextW, sz.width)
+            timeRect = CGRect(x: textLeft, y: y, width: textWidth, height: sz.height)
+            y += sz.height + 2 * s
         }
 
         let dateStr = config.showDate ? DateFormatters.formattedDate(data.date, includeWeekday: config.showWeekday) : ""
         var dateRect = CGRect.zero
         if !dateStr.isEmpty {
-            let h = measureText(dateStr, font: dateFont, width: textWidth, maxLines: 1).height
-            dateRect = CGRect(x: textLeft, y: y, width: textWidth, height: h)
-            y += h + 5 * s
+            let sz = measureText(dateStr, font: dateFont, width: textWidth, maxLines: 1)
+            usedTextW = max(usedTextW, sz.width)
+            dateRect = CGRect(x: textLeft, y: y, width: textWidth, height: sz.height)
+            y += sz.height + 5 * s
         }
 
         var metaRects: [(String, CGRect, UIColor)] = []
         for item in buildMetadataLines(data: data, config: config) {
-            let h = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3).height
-            metaRects.append((item.text, CGRect(x: textLeft, y: y, width: textWidth, height: h), item.color))
-            y += h + 2.6 * s
+            let sz = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3)
+            usedTextW = max(usedTextW, sz.width)
+            metaRects.append((item.text, CGRect(x: textLeft, y: y, width: textWidth, height: sz.height), item.color))
+            y += sz.height + 2.6 * s
         }
 
+        let finalWidth = min(width, max(120 * s, ceil(textLeft + usedTextW + pad + 4 * s)))
         let totalHeight = max(y + pad, mapSide + pad * 2)
 
-        return drawCard(size: CGSize(width: width, height: totalHeight), renderScale: renderScale) { cg in
-            let cardRect = CGRect(x: 0, y: 0, width: width, height: totalHeight)
+        return drawCard(size: CGSize(width: finalWidth, height: totalHeight), renderScale: renderScale) { cg in
+            let cardRect = CGRect(x: 0, y: 0, width: finalWidth, height: totalHeight)
             let bgPath = UIBezierPath(roundedRect: cardRect, cornerRadius: 12 * s)
             UIColor.black.withAlphaComponent(CGFloat(max(0.32, config.backgroundOpacity))).setFill()
             bgPath.fill()
@@ -813,30 +853,36 @@ enum WatermarkRenderer {
         let metaFont = UIFont.systemFont(ofSize: 11 * s, weight: .medium)
 
         var y = pad
-        let timeH = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1).height
-        let timeRect = CGRect(x: textLeft, y: y, width: textWidth, height: timeH)
-        y += timeH + 2 * s
+        var usedTextW: CGFloat = 0
+        let timeSz = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1)
+        usedTextW = max(usedTextW, timeSz.width)
+        let timeRect = CGRect(x: textLeft, y: y, width: textWidth, height: timeSz.height)
+        y += timeSz.height + 2 * s
 
         let headingLabel = "Hướng: \(String(format: "%.0f° %@", heading, StampData.cardinalLabel(for: heading)))"
-        let headH = measureText(headingLabel, font: headFont, width: textWidth, maxLines: 1).height
-        let headRect = CGRect(x: textLeft, y: y, width: textWidth, height: headH)
-        y += headH + 4 * s
+        let headSz = measureText(headingLabel, font: headFont, width: textWidth, maxLines: 1)
+        usedTextW = max(usedTextW, headSz.width)
+        let headRect = CGRect(x: textLeft, y: y, width: textWidth, height: headSz.height)
+        y += headSz.height + 4 * s
 
-        let dateH = measureText(dateStr, font: metaFont, width: textWidth, maxLines: 1).height
-        let dateRect = CGRect(x: textLeft, y: y, width: textWidth, height: dateH)
-        y += dateH + 4 * s
+        let dateSz = measureText(dateStr, font: metaFont, width: textWidth, maxLines: 1)
+        usedTextW = max(usedTextW, dateSz.width)
+        let dateRect = CGRect(x: textLeft, y: y, width: textWidth, height: dateSz.height)
+        y += dateSz.height + 4 * s
 
         var metaRects: [(String, CGRect, UIColor)] = []
         for item in buildMetadataLines(data: data, config: config, skipCompassLine: true) {
-            let h = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3).height
-            metaRects.append((item.text, CGRect(x: textLeft, y: y, width: textWidth, height: h), item.color))
-            y += h + 2.5 * s
+            let sz = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3)
+            usedTextW = max(usedTextW, sz.width)
+            metaRects.append((item.text, CGRect(x: textLeft, y: y, width: textWidth, height: sz.height), item.color))
+            y += sz.height + 2.5 * s
         }
 
+        let finalWidth = min(width, ceil(textLeft + usedTextW + pad + 4 * s))
         let totalHeight = max(y + pad, dialSize + pad * 2)
 
-        return drawCard(size: CGSize(width: width, height: totalHeight), renderScale: renderScale) { cg in
-            let cardRect = CGRect(x: 0, y: 0, width: width, height: totalHeight)
+        return drawCard(size: CGSize(width: finalWidth, height: totalHeight), renderScale: renderScale) { cg in
+            let cardRect = CGRect(x: 0, y: 0, width: finalWidth, height: totalHeight)
             let path = UIBezierPath(roundedRect: cardRect, cornerRadius: 14 * s)
             UIColor(red: 0.05, green: 0.09, blue: 0.16, alpha: CGFloat(max(0.45, config.backgroundOpacity))).setFill()
             path.fill()
@@ -948,31 +994,36 @@ enum WatermarkRenderer {
         let metaFont = UIFont.systemFont(ofSize: 11.8 * s, weight: .medium)
 
         var y = pad
+        var usedTextW: CGFloat = 0
         let timeStr = config.showTime ? DateFormatters.formattedTime(data.date, showSeconds: config.showSeconds, use24Hour: config.use24Hour) : ""
         var timeRect = CGRect.zero
         if !timeStr.isEmpty {
-            let h = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1).height
-            timeRect = CGRect(x: pad, y: y, width: textWidth, height: h)
-            y += h + 2 * s
+            let sz = measureText(timeStr, font: timeFont, width: textWidth, maxLines: 1)
+            usedTextW = max(usedTextW, sz.width)
+            timeRect = CGRect(x: pad, y: y, width: textWidth, height: sz.height)
+            y += sz.height + 2 * s
         }
 
         let dateStr = config.showDate ? DateFormatters.formattedDate(data.date, includeWeekday: config.showWeekday) : ""
         var dateRect = CGRect.zero
         if !dateStr.isEmpty {
-            let h = measureText(dateStr, font: dateFont, width: textWidth, maxLines: 1).height
-            dateRect = CGRect(x: pad, y: y, width: textWidth, height: h)
-            y += h + 4 * s
+            let sz = measureText(dateStr, font: dateFont, width: textWidth, maxLines: 1)
+            usedTextW = max(usedTextW, sz.width)
+            dateRect = CGRect(x: pad, y: y, width: textWidth, height: sz.height)
+            y += sz.height + 4 * s
         }
 
         var metaRects: [(String, CGRect, UIColor)] = []
         for item in buildMetadataLines(data: data, config: config) {
-            let h = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3).height
-            metaRects.append((item.text, CGRect(x: pad, y: y, width: textWidth, height: h), item.color))
-            y += h + 2.5 * s
+            let sz = measureText(item.text, font: metaFont, width: textWidth, maxLines: 3)
+            usedTextW = max(usedTextW, sz.width)
+            metaRects.append((item.text, CGRect(x: pad, y: y, width: textWidth, height: sz.height), item.color))
+            y += sz.height + 2.5 * s
         }
 
+        let finalWidth = min(width, max(80 * s, ceil(pad + usedTextW + pad + 2 * s)))
         let totalHeight = y + pad
-        return drawCard(size: CGSize(width: width, height: totalHeight), renderScale: renderScale) { _ in
+        return drawCard(size: CGSize(width: finalWidth, height: totalHeight), renderScale: renderScale) { _ in
             if !timeStr.isEmpty { drawShadowText(timeStr, in: timeRect, font: timeFont, color: .white, s: s, maxLines: 1) }
             if !dateStr.isEmpty { drawShadowText(dateStr, in: dateRect, font: dateFont, color: accent, s: s, maxLines: 1) }
             for (text, rect, color) in metaRects {
